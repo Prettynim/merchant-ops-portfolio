@@ -1,9 +1,9 @@
 // Guardrail rules for approval-gated remediation writes.
 
 const DEFAULT_LIMITS = {
-  writesPerHour: 10,
-  merchantCooldownMs: 60 * 60 * 1000,
-  stepCooldownMs: 4 * 60 * 60 * 1000,
+  writesPerHour: 15,
+  merchantCooldownMs: 2 * 60 * 60 * 1000,
+  stepCooldownMs: 6 * 60 * 60 * 1000,
 };
 
 function evaluateRetrigger({ step, approved, ledger, now = Date.now(), limits = DEFAULT_LIMITS }) {
