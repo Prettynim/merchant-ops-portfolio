@@ -1,6 +1,6 @@
 # Shop Agent — Merchant Operations & Storefront Test Automation
 
-> **Interview review purpose only.** This is a sanitized portfolio copy shared for code review during interviews. It is not intended to run as-is: internal names, URLs, API paths, and sample data have been removed or replaced.
+> **Interview review purpose only.** This is a sanitized portfolio copy shared for code review during interviews. Internal names, URLs, and API paths have been removed or replaced, and the data shown is sample data.
 
 
 
@@ -143,7 +143,7 @@ work on their storefront**.
 | Half | Entry point | Scope | Description |
 | --- | --- | --- | --- |
 | **Merchant operations** | `npm run hub` → localhost:3336 | Eight daily pulls: MCP Only (every MCP state but Store Unavailable / Merchant Uninstalled, in 2 parts) + seven non-MCP pulls, one state each (Processing · Merchant Testing · Waitlisted · Bug Fixing · Pending Analysis · Blocked on Safety · Blocked on Merchant) | Fleet audit over the MerchantPortal APIs: onboarding failures, ownership, guarded retriggers, enrichment stage checks, next-run verification, daily ops workbook |
-| **Storefront automation** | `npm test` | 8,000+ Shopify storefronts | Chat flow tests (TC1–TC6), smoke tests (S1–S6), screenshot capture, accessibility scans |
+| **Storefront automation** | `npm test` | 100,000+ Shopify storefronts | Chat flow tests (TC1–TC6), smoke tests (S1–S6), screenshot capture, accessibility scans |
 
 | Workflow                | Entry Point                                       | Description                                          |
 | ----------------------- | ------------------------------------------------- | ---------------------------------------------------- |
