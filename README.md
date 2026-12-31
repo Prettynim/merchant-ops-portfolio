@@ -15,8 +15,6 @@ MerchantPortal onboarding portal.
 
 ## Latest update — December 30, 2026 (hand-over)
 
-> **New here? Read [`docs/updates/2026-12-30_HUB-UPDATES-SINCE-DEC-14.md`](docs/updates/2026-12-30_HUB-UPDATES-SINCE-DEC-14.md)**
-> (Word version: [`2026-12-30_Hub-Updates-Since-Dec-14-Demo.docx`](docs/updates/2026-12-30_Hub-Updates-Since-Dec-14-Demo.docx)).
 > It covers what changed since the December 14 demo, with screenshots, and the hand-over notes.
 
 **166 changes** merged since the Dec 14 demo · **1,913 unit tests** passing · **0 sends** without a person's review.
@@ -41,7 +39,6 @@ MerchantPortal onboarding portal.
 - ADO / Teams escalation needs the `ESCALATE_*` settings in hub.env (not filled in yet).
 - The Metadata Update and Entry Point cards are off: 100 test sends added no row on the portal (most likely a tool issue).
 - 3 Script emails need a Analytics admin.
-- Rules: [`OPERATING-RULES.md`](OPERATING-RULES.md) and [`docs/rules/`](docs/rules/) · why each rule exists: [`docs/RELEASE-NOTES.md`](docs/RELEASE-NOTES.md) · code tour: [`docs/CODE-WALKTHROUGH.md`](docs/CODE-WALKTHROUGH.md).
 
 ---
 
@@ -106,11 +103,11 @@ flowchart TD
 
 | Today | Review before sending |
 | --- | --- |
-| ![Today](docs/updates/images/today.png) | ![Review sheet](docs/updates/images/chain-review.png) |
+| ![Today](assets/today.png) | ![Review sheet](assets/chain-review.png) |
 
 | Overview | Daily report |
 | --- | --- |
-| ![Overview](docs/updates/images/overview.png) | ![Daily report](docs/updates/images/report.png) |
+| ![Overview](assets/overview.png) | ![Daily report](assets/report.png) |
 
 ---
 
@@ -158,18 +155,13 @@ work on their storefront**.
 
 | Document | What it holds |
 | --- | --- |
-| [`docs/updates/2026-12-30_HUB-UPDATES-SINCE-DEC-14.md`](docs/updates/2026-12-30_HUB-UPDATES-SINCE-DEC-14.md) | **Latest: what changed since the Dec 14 demo, and the hand-over notes** (Dec 30, 2026). Screenshots and charts. Word version: [`2026-12-30_Hub-Updates-Since-Dec-14-Demo.docx`](docs/updates/2026-12-30_Hub-Updates-Since-Dec-14-Demo.docx) · Teams message and email: [`2026-12-30_EMAIL-and-Teams.md`](docs/updates/2026-12-30_EMAIL-and-Teams.md) |
-| [`docs/MERCHANTPORTAL-GAPS-AND-HUB.md`](docs/MERCHANTPORTAL-GAPS-AND-HUB.md) | **Shop Agent — proposed MerchantPortal improvements** (for the Engineering Manager, Principal PM and senior engineering) — executive summary with detection time saved and the four decisions, open pain points P1–P4, 32 features MerchantPortal could adopt (each with the module where it already runs), MerchantPortal manual vs Merchant Issue Detection, tool by tool, scope (in / out and why — storefront test and screenshot tooling stay local QA), objective cards, monitoring, implementation path, **retirement review** (§4.4), APIs, demo script, every export sheet vs the MerchantPortal export, flowcharts F0–F6. Word version: `2026-12-02_Merchant-Issue-Detection.docx` · deck: `2026-12-02_Merchant-Issue-Detection.pptx` |
-| [`docs/EMAIL-MerchantPortal-Overview.md`](docs/EMAIL-MerchantPortal-Overview.md) | Cover email for the Merchant Issue Detection proposal (attaches the Word document and deck) |
-| [`docs/redesign/`](docs/redesign/README.md) | **Hub redesign — built, the hub at `/`** ([`PARITY.md`](docs/redesign/PARITY.md) = what is kept / cut before `/classic` goes). Design record: clickable prototype, build spec ([`SPEC.md`](docs/redesign/SPEC.md)), feature map, before and after screenshots. See [Hub redesign](#hub-redesign-new-app-at-) |
+| `docs/redesign/` | **Hub redesign — built, the hub at `/`** (`PARITY.md` = what is kept / cut before `/classic` goes). Design record: clickable prototype, build spec (`SPEC.md`), feature map, before and after screenshots. See [Hub redesign](#hub-redesign-new-app-at-) |
 | [`OPERATING-RULES.md`](OPERATING-RULES.md) | The rules the code enforces — ownership, scope, guardrails, reporting conventions |
-| [`docs/RELEASE-NOTES.md`](docs/RELEASE-NOTES.md) | Dated build notes, newest first — *why* each rule exists, anchor cases, verbatim portal errors |
 | `tests/*.spec.ts` | Executable spec — every rule in `OPERATING-RULES.md` is pinned by a test |
 
 Regenerate the Word document after editing the Markdown source:
 
 ```bash
-node tools/md-to-docx.js docs/MERCHANTPORTAL-GAPS-AND-HUB.md "2026-12-02_Merchant-Issue-Detection.docx"
 ```
 
 ---
@@ -184,7 +176,6 @@ One Node server, seven tabs — **Merchant Issue Detection on MerchantPortal dat
 module behind its own route prefix and SSE namespace. `npm run hub` (or `npm run hub:watch` for
 auto-restart). **🧰 Testing Tools** — one muted entry at the far right of the tab bar — opens 📸 Screenshot,
 🧪 Test Runner and 🔍 Accessibility (local storefront QA, outside MerchantPortal). Team Map was archived
-on 2026-12-02: see [`archive/README.md`](archive/README.md).
 
 | Tab | Purpose | Uses MerchantPortal |
 | --- | --- | --- |
@@ -212,7 +203,6 @@ token. The MCP tab can launch that Chrome for you (`POST /mcp/launch-chrome`).
 ## Hub redesign (new app at `/`)
 
 > **Status (2026-12-14): built and complete.** `npm run hub` opens the app at `/`. Every row of
-> [`docs/redesign/PARITY.md`](docs/redesign/PARITY.md) is ✅ or ✂. The classic page was removed and then restored the
 > same day: it stays at `/classic` on purpose, to compare with the app. The proposal below is kept as the design record.
 
 The goal is simple. Someone who has never used the hub opens it and knows **what to do today** and
@@ -220,7 +210,6 @@ The goal is simple. Someone who has never used the hub opens it and knows **what
 
 The redesign changes screens, not logic. Every number and every write uses a route that exists today.
 All classic controls (about 140) have a new home. The full map is in
-[`docs/redesign/SPEC.md`](docs/redesign/SPEC.md) §6.
 
 ### What changes
 
@@ -241,19 +230,19 @@ Prototype screens use sample merchants. Classic screens were taken with no run l
 
 | Classic | Redesign |
 | --- | --- |
-| ![Classic MCP overview](docs/redesign/images/current-mcp.png) | ![Today board](docs/redesign/images/new-01-today.png) |
-| ![Classic Fix Queue](docs/redesign/images/current-fq.png) | ![Review sheet](docs/redesign/images/new-02-review.png) |
-| ![Classic Step Matrix](docs/redesign/images/current-sm.png) | ![Merchant 360 drawer](docs/redesign/images/new-05-merchant-360.png) |
-| ![Classic Status & JS](docs/redesign/images/current-sc.png) | ![Tools, check a list](docs/redesign/images/new-06-tools-bulk-check.png) |
-| ![Classic Email Tools](docs/redesign/images/current-email.png) | ![Tools, merchant emails](docs/redesign/images/new-07-tools-emails.png) |
+| !Classic MCP overview | ![Today board](assets/new-01-today.png) |
+| !Classic Fix Queue | ![Review sheet](assets/new-02-review.png) |
+| !Classic Step Matrix | ![Merchant 360 drawer](assets/new-05-merchant-360.png) |
+| !Classic Status & JS | ![Tools, check a list](assets/new-06-tools-bulk-check.png) |
+| !Classic Email Tools | ![Tools, merchant emails](assets/new-07-tools-emails.png) |
 
 | Sending & re-checking | Merchants | Run a pull |
 | --- | --- | --- |
-| ![Sending](docs/redesign/images/new-03-sending.png) | ![Merchants](docs/redesign/images/new-04-merchants.png) | ![Run a pull](docs/redesign/images/new-08-run-pull.png) |
+| ![Sending](assets/new-03-sending.png) | ![Merchants](assets/new-04-merchants.png) | ![Run a pull](assets/new-08-run-pull.png) |
 
 | Report & history | Ctrl K | Dark mode + UNKNOWN | Phone |
 | --- | --- | --- | --- |
-| ![Report and history](docs/redesign/images/new-09-report-history.png) | ![Command palette](docs/redesign/images/new-10-command-palette.png) | ![Dark mode](docs/redesign/images/new-11-dark-unknown.png) | ![Phone](docs/redesign/images/new-12-phone.png) |
+| ![Report and history](assets/new-09-report-history.png) | ![Command palette](assets/new-10-command-palette.png) | ![Dark mode](assets/new-11-dark-unknown.png) | ![Phone](assets/new-12-phone.png) |
 
 ### Where each classic tab goes
 
@@ -295,9 +284,7 @@ four areas: Overview, Details, Report.
 - Open [`docs/redesign/hub-redesign-prototype.html`](docs/redesign/hub-redesign-prototype.html) in a
   browser. It is one file, uses sample data and calls no API.
 - The real thing: `npm run hub`, then https://example.invalid
-- [`docs/redesign/PROMPTS.md`](docs/redesign/PROMPTS.md): the build prompts. Steps 0–3 are **done — do not run them**
   (they would build a second app). `/redesign 4` compares the hub with the prototype; `/redesign 5` is what is left.
-- The build spec, with its review corrections (§8b), is [`docs/redesign/SPEC.md`](docs/redesign/SPEC.md).
 
 ---
 
@@ -344,7 +331,6 @@ tests/
 
 tools/
   hub-server.ts                # Merchant Issue Detection hub — HTTP + SSE + route delegation (:3336)
-  md-to-docx.js                # Markdown → Word via the Word desktop app (COM)
   modules/
     portal.ts                  # MerchantPortal access over CDP Chrome — attach, fetch, brand search
     mcp-validation.ts          # MCP dashboard, live pull, the whole ops workbook
@@ -366,8 +352,6 @@ test-data/
   sites.default.json           # The original 172-store list (SITES_FILE to use it)
 
 docs/
-  MERCHANTPORTAL-GAPS-AND-HUB.md     # High-level overview — portal gaps vs. what the Hub adds
-  RELEASE-NOTES.md             # Dated build notes — the why behind every rule
 
 playwright.config.ts           # Timeouts, browsers, projects
 table-reporter.ts              # Custom reporter: colourised table summary
@@ -449,11 +433,10 @@ Each needs the CDP debug Chrome signed into MerchantPortal / Analytics.
 ### Archived
 
 The standalone tool servers (`screenshot:tool`, `test:ui`, `accessibility:tool`) and `analytics:team`
-moved to [`archive/`](archive/README.md) on 2026-12-02 — use the hub's 🧰 Testing Tools entry instead.
+moved to `archive/` on 2026-12-02 — use the hub's 🧰 Testing Tools entry instead.
 `npm run screenshot:csv` (bulk screenshots from a CSV) is available again. On 2026-12-07 the
 superseded scripts followed them (`scan`, `scan:list`, `check:accessibility`, `ba:ship`,
 `analytics:domain`, `report:processing`, the Electron packaging and seven one-off report scripts) —
-see [`archive/README.md`](archive/README.md) for what replaces each.
 
 ### Screenshot Fallback
 
@@ -829,7 +812,6 @@ When you add a file to `.claude/commands/`, add its row here.
 | ----------- | -------------- | ------------------------------------------ |
 | Add Feature | `/add-feature` | Plan and implement a new framework feature |
 | Use Tool    | `/use-tool`    | Run or inspect tools in `tools/`           |
-| Redesign    | `/redesign`    | Check the built redesign against the prototype (`4`) or finish what is left (`5`); phases 0–3 are done (`docs/redesign/PROMPTS.md`) |
 
 ---
 

@@ -13,14 +13,7 @@ Single Playwright automation framework that covers all 8000+ Shopify sites, plus
 | Looking for | Read |
 |---|---|
 | the rules the code enforces | **Domain Rules** below |
-| the Fix Queue write lanes, reports, alerts, auto-send, the kept run | [`docs/rules/fix-queue.md`](docs/rules/fix-queue.md) |
-| what Today does with each export list (§7l) | [`docs/rules/today-hand-rules.md`](docs/rules/today-hand-rules.md) |
-| read-only view, hand-over ZIP, demo mode, several operators, the app (§7k) | [`docs/rules/sharing-and-app.md`](docs/rules/sharing-and-app.md) |
-| why a rule exists, an anchor case, a verbatim error | [`docs/RELEASE-NOTES.md`](docs/RELEASE-NOTES.md) — dated build notes, newest first |
-| where a module lives | [`docs/rules/architecture.md`](docs/rules/architecture.md) |
-| storefront test suites, page objects, test config | [`docs/rules/test-framework.md`](docs/rules/test-framework.md) |
 
-> The files under `docs/rules/` are part of these rules (moved verbatim 2026-12-18 so this file stays short enough to load
 > every session). **Before changing code in an area, read its file** — the pointer at each moved section names the modules.
 > A new rule goes where its area lives; keep this file for the rules every change must respect.
 
@@ -30,7 +23,6 @@ Single Playwright automation framework that covers all 8000+ Shopify sites, plus
 
 Distilled from ~5 months of demo-build notes; these **still bind the code**. The full history —
 every anchor case, verbatim error text and test count — is archived in
-[`docs/RELEASE-NOTES.md`](docs/RELEASE-NOTES.md). Read that when you need the *why* behind a
 rule or the exact wording of a live error; do not re-derive a rule from the code alone.
 
 ### 0. The one rule everything else is a special case of
@@ -110,12 +102,10 @@ out-of-scope gate**.
   `MOVE to Store Unavailable — browser CONFIRMED down` (first, outranks every text rule) · REVIEW ⇒
   confirm by hand · ACCESSIBLE ⇒ `Site UP —` + the old move · not probed ⇒ `NOT PROBED (UNKNOWN)`.
   **A password page is not a closed store** (2026-12-28, ops): on Today a storefront the browser found behind a password
-  is never a Store Unavailable move — it gets the safety check re-run every 14 days (`password_safety`, docs/rules/today-hand-rules.md).
 - **Merchant Testing and Processing have their own Test Failed** (Summary P2/P3 share; Visual Summary
   `TEST — <state>` blocks). `testOutcome()` is the one reading: failed = RAN and failed · JS-disabled
   = never ran · Not Run = no verdict in a READ Discussion · UNKNOWN = Discussion unread. **Not Run is
   never Test Failed.** `tests/test-failed-states.spec.ts`.
-- **How long has it been failing?** (2026-12-18, P1 in `docs/MERCHANTPORTAL-GAPS-AND-HUB.md`.) `Test Failed` › `Failing Since (streak)`
   = `parseTestStreak()` (`product-index.ts`) over the same Discussion read: the run's own "Tests finished:" comments,
   newest first — failed runs in a row, since the oldest of them, and the pass before (or "never passed"). The status-change
   line mirrors a run: its FAIL is not counted twice, its PASS ends the streak. An unreadable result ends it as a lower bound
@@ -278,7 +268,6 @@ dropdown (`TOOL_STEP_OPTIONS`, 13; every config gap is one `CosmosDBOnboarding`;
   eligibility InProgress) and the merchant moves. Every move or hold is in the chain log. Elsewhere the
   gap is by design (the Batch Check agrees).
 
-**✅ Fix Queue** (① walk · ② moves · ③ pre-onboarding · ④ off-waitlist · ⑤ DONE · escalation · ⑥ · ⑦ coverage · the send queue · review tokens · the day · midnight reset · Daily / Weekly report · alerts · auto-send · Step Matrix priority · the kept run · activity cards) — **moved verbatim to [`docs/rules/fix-queue.md`](docs/rules/fix-queue.md). Read it before touching any `fix-*.ts`, `daily-report.ts`, `weekly-report.ts`, `alerts.ts`, `activity.ts`, `loaded-run.ts`, `step-priority.ts`, a Fix Queue route or Today.**
 
 > **Enrichment guardrail only after a trigger on record (2026-12-16 23:14, ops, every state):** when the
 > merchant's Discussion is read and shows no Enrichment trigger, and the hub ledger has none, the guardrail's
@@ -858,11 +847,9 @@ blocks decline / reject / opt out / leave / log out).
 
 ### 7l. Today's hand rules (2026-12-15 / 16) — what NEXT does with each export list
 
-Moved verbatim to [`docs/rules/today-hand-rules.md`](docs/rules/today-hand-rules.md) — what Today does with each export list, enrichment exact words, failed-step owners, skip-live / Trigger tests / first test, the automatic read-only follow-ups, Re-read, Script email, 30-day refresh, which run puts each list on Today, the columns. **Read it before touching `fix-manual-rules.ts`, `board.mjs`, `portal-forms.ts`, `script-send.ts` or a Today card.**
 
 ### 7k. Sharing the hub — read-only view, hand-over copy, sample data, several operators, the app
 
-Moved verbatim to [`docs/rules/sharing-and-app.md`](docs/rules/sharing-and-app.md) — read-only view, hand-over ZIP (`HUB_WRITES=off`), sample-data mode, several operators on one OneDrive folder, the app (`writes.mjs` is the only module that POSTs; hold-to-confirm; Done today). **Read it before touching `hub-mode.ts`, `package-hub.js`, `demo-portal.ts`, `shared-store.ts`, `flow-lock.ts` or `tools/public/app/`.**
 
 ### 8. Sheet & reporting conventions
 
@@ -1006,7 +993,6 @@ other surface (`.cursorrules`, `copilot-instructions.md`, `/find-locator`,
 
 ## Architecture
 
-Moved verbatim to [`docs/rules/architecture.md`](docs/rules/architecture.md) — the test framework tree, every hub module and what it owns, the SSE namespaces, archived tools. **Read it to find where a module lives.**
 
 ## Commands
 
@@ -1052,7 +1038,6 @@ npm run clean               # Delete reports, screenshots, test-results
 
 ## Test framework reference
 
-Test suites (TC1–TC6 · S1–S6 · screenshot fallback), the Page Object Model, `safe()`, configuration, URL parameters and report locations — moved verbatim to [`docs/rules/test-framework.md`](docs/rules/test-framework.md). **Read it before writing or changing a storefront test.**
 
 ## Conventions
 
