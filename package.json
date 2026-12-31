@@ -1,14 +1,11 @@
 {
   "name": "merchant-ops-portfolio",
+  "version": "1.0.0",
   "private": true,
+  "description": "Sanitized portfolio version of a merchant operations and storefront test automation platform",
   "scripts": {
-    "test": "node --test tests/*.test.js",
-    "test:e2e": "playwright test",
-    "typecheck": "tsc --noEmit"
+    "test": "node --test",
+    "demo": "node tools/demo-hub.js"
   },
-  "devDependencies": {
-    "@playwright/test": "^1.66.1",
-    "@types/node": "^22.0.0",
-    "typescript": "^5.6.0"
-  }
+  "engines": { "node": ">=18" }
 }
