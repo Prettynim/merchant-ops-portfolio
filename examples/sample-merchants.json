@@ -1,0 +1,5 @@
+[
+  { "merchantId": "merchant-001", "state": "BLOCKED_ON_MERCHANT", "nextStep": "merchant_review" },
+  { "merchantId": "merchant-002", "state": "PROCESSING", "nextStep": "indexing" },
+  { "merchantId": "merchant-003", "state": "HEALTHY", "nextStep": null }
+]
