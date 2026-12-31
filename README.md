@@ -33,7 +33,7 @@ MerchantPortal onboarding portal.
 
 **Hand-over notes**
 
-- Start the hub from your own terminal: `npm run hub` → https://example.invalid Sample data: `HUB_DEMO=1 npm run hub`.
+- Start the hub from your own terminal: `npm run hub` Sample data: `HUB_DEMO=1 npm run hub`.
 - Demo ZIPs: `npm run package` (needs Node 18+) or `npm run package:portable` (Node bundled). `START-DEMO.cmd` = sample data; writes are off by default.
 - Off on purpose, trial before turning on: `FIX_QUEUE_AUTO_SEND`, `FIX_QUEUE_CONFIGS_SEND`, `HUB_CHROME`, `HUB_CHROME_HIDDEN`.
 - ADO / Teams escalation needs the `ESCALATE_*` settings in hub.env (not filled in yet).
@@ -230,11 +230,11 @@ Prototype screens use sample merchants. Classic screens were taken with no run l
 
 | Classic | Redesign |
 | --- | --- |
-| !Classic MCP overview | ![Today board](assets/new-01-today.png) |
-| !Classic Fix Queue | ![Review sheet](assets/new-02-review.png) |
-| !Classic Step Matrix | ![Merchant 360 drawer](assets/new-05-merchant-360.png) |
-| !Classic Status & JS | ![Tools, check a list](assets/new-06-tools-bulk-check.png) |
-| !Classic Email Tools | ![Tools, merchant emails](assets/new-07-tools-emails.png) |
+| Classic MCP overview | ![Today board](assets/new-01-today.png) |
+| Classic Fix Queue | ![Review sheet](assets/new-02-review.png) |
+| Classic Step Matrix | ![Merchant 360 drawer](assets/new-05-merchant-360.png) |
+| Classic Status & JS | ![Tools, check a list](assets/new-06-tools-bulk-check.png) |
+| Classic Email Tools | ![Tools, merchant emails](assets/new-07-tools-emails.png) |
 
 | Sending & re-checking | Merchants | Run a pull |
 | --- | --- | --- |
@@ -283,7 +283,7 @@ four areas: Overview, Details, Report.
 
 - Open [`docs/redesign/hub-redesign-prototype.html`](docs/redesign/hub-redesign-prototype.html) in a
   browser. It is one file, uses sample data and calls no API.
-- The real thing: `npm run hub`, then https://example.invalid
+- The real thing: `npm run hub`
   (they would build a second app). `/redesign 4` compares the hub with the prototype; `/redesign 5` is what is left.
 
 ---
