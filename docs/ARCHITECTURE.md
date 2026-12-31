@@ -10,7 +10,7 @@
 ## Flow
 
 1. Pull merchant state from the onboarding portal APIs.
-2. Classify each merchant: healthy, stuck, blocked on merchant, blocked on safety,
+2. Classify each merchant: healthy, stuck, waiting on the store, under review,
    or waiting on an internal step.
 3. For stuck merchants, compute the next safe action.
 4. Present actions as review cards. Nothing is sent without human approval.
@@ -22,7 +22,7 @@
 
 - A fast HTTP presence check runs first.
 - A full browser check runs only when the fast check is inconclusive.
-- Results from the last seven days are reused to avoid redundant browser runs.
+- Recent results are reused to avoid redundant browser runs.
 - Screenshot capture is a fallback for visual confirmation, not the primary signal.
 
 ## Safety controls

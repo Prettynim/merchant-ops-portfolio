@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Acme Outdoor (demo store)</title>
+<style>
+  body{font-family:system-ui,sans-serif;margin:0;background:#f6f7f9;color:#1d2330}
+  header{display:flex;justify-content:space-between;padding:16px 32px;background:#1f4d3a;color:#fff}
+  main{padding:32px;max-width:640px}
+  .panel{background:#fff;border:1px solid #dde1e7;border-radius:12px;padding:16px;margin-top:16px}
+  button{font:inherit;padding:8px 14px;border-radius:8px;border:1px solid #1f4d3a;background:#fff;cursor:pointer;margin:4px 4px 4px 0}
+  ul{list-style:none;padding:0}
+  li{display:flex;justify-content:space-between;align-items:center;border-top:1px solid #eee;padding:8px 0}
+</style>
+</head>
+<body>
+<header><strong>Acme Outdoor</strong><span>Cart: <span data-testid="cart-count">0</span></span></header>
+<main>
+  <h1>Demo storefront</h1>
+  <p>Everything on this page is made up.</p>
+  <div id="root"></div>
+</main>
+<script>
+  // ?mode=password | nowidget | empty simulate the ways a storefront check can go wrong.
+  const mode = new URLSearchParams(location.search).get('mode');
+  const root = document.getElementById('root');
+  const catalogue = { 'Trail boots': ['Ridge Boot', 'Creek Boot'], 'Tents': ['Two-person Tent'] };
+  if (mode === 'password') {
+    root.innerHTML = '<form class="panel"><label>Password <input type="password"></label></form>';
+  } else if (mode !== 'nowidget') {
+    root.innerHTML = '<button id="open">Ask the shop assistant</button><section class="panel" aria-label="Shop assistant" hidden></section>';
+    const panel = root.querySelector('section');
+    document.getElementById('open').onclick = () => {
+      panel.hidden = false;
+      panel.innerHTML = Object.keys(catalogue).map(n => `<button class="suggestion">${n}</button>`).join('') + '<ul aria-label="Results"></ul>';
+      panel.querySelectorAll('.suggestion').forEach(b => b.onclick = () => {
+        const items = mode === 'empty' ? [] : catalogue[b.textContent];
+        panel.querySelector('ul').innerHTML = items.map(i => `<li><span>${i}</span><button>Add to cart</button></li>`).join('');
+      });
+    };
+    panel.addEventListener('click', e => {
+      if (e.target.textContent !== 'Add to cart') return;
+      const count = document.querySelector('[data-testid="cart-count"]');
+      count.textContent = Number(count.textContent) + 1;
+    });
+  }
+</script>
+</body>
+</html>

@@ -22,8 +22,8 @@ suite:
 
 ## Outcomes
 
-- Coverage across 8,000+ storefronts.
-- 1,900+ unit tests pinning the operating rules.
+- Coverage across thousands of storefronts.
+- A large unit-test suite pinning the operating rules.
 - Zero remediation sends without human review.
 - Daily reporting with named baselines, so deltas are auditable.
 
