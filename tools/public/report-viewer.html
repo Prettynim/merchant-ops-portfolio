@@ -1,0 +1,655 @@
+<!DOCTYPE html>
+<!--
+  tools/public/report-viewer.html — Screenshot-run Report Viewer (served at GET /report/viewer).
+
+  What it is for: browse finished 📸 Screenshot / CSV runs (🧰 Testing Tools). Left = run list;
+  centre = one card per site with outcome + triage filters; right = a drawer with four tabs
+  (Screenshot · HTML · Playwright · Logs). "Queue N →" re-submits the currently visible sites
+  to POST /ss/run with skipIfExists=false (forces a fresh capture).
+
+  Data: every request goes to tools/modules/report.ts —
+    /report/runs (list) · /report/runs/<id> (manifest) · /report/screenshot/<id>/<shop>
+    · /report/html/<id>/<shop> (captured API HTML) · /report/pw/index.html · /report/full/<id>.
+  Manifests are written by tools/modules/screenshot.ts. The "Site ⚠ / Test ⚠" filters read the
+  manifest's keyword-based triage (a hint, not site-verdict.ts's store classification).
+
+  Safety: captured storefront HTML is untrusted. Preview renders it in an iframe sandboxed
+  WITHOUT allow-scripts (and the server adds a script-src 'none' CSP); Source shows it escaped.
+-->
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Report Viewer — Merchant Issue Detection</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0d1117;--surface:#161b22;--surface2:#1c2128;--border:#30363d;
+  --text:#e6edf3;--muted:#8b949e;--accent:#2f81f7;
+  --green:#3fb950;--red:#f85149;--yellow:#d29922;--cyan:#79c0ff;--orange:#f0883e;
+  --r:8px;
+}
+html,body{height:100%;overflow:hidden;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
+  background:var(--bg);color:var(--text);font-size:14px}
+
+/* Theme tokens above (dark only). Layout: header · runs panel · card grid · detail drawer. */
+/* ── App shell ── */
+.app{display:flex;flex-direction:column;height:100vh}
+header{background:var(--surface);border-bottom:1px solid var(--border);height:50px;
+  display:flex;align-items:center;padding:0 16px;gap:12px;flex-shrink:0}
+.logo{width:30px;height:30px;background:var(--accent);border-radius:7px;
+  display:flex;align-items:center;justify-content:center;font-size:15px;flex-shrink:0}
+header h1{font-size:14px;font-weight:700}
+.hdr-right{margin-left:auto;display:flex;align-items:center;gap:8px}
+.btn{display:inline-flex;align-items:center;gap:4px;padding:6px 13px;border-radius:6px;
+  font-size:12px;font-weight:500;cursor:pointer;border:none;transition:filter .15s,opacity .15s;white-space:nowrap}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn-ghost{background:var(--surface2);color:var(--text);border:1px solid var(--border)}
+.btn-ghost:hover:not(:disabled){border-color:var(--accent);color:var(--accent)}
+.btn-sm{font-size:11px;padding:4px 10px}
+
+/* ── Workspace ── */
+.workspace{display:flex;flex:1;overflow:hidden;min-height:0}
+
+/* ── Runs panel ── */
+.panel-runs{width:200px;flex-shrink:0;border-right:1px solid var(--border);
+  display:flex;flex-direction:column;overflow:hidden}
+.ph{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.8px;
+  color:var(--muted);padding:10px 14px;background:var(--surface2);border-bottom:1px solid var(--border);
+  flex-shrink:0;display:flex;align-items:center;gap:6px}
+.ph span{margin-left:auto;font-weight:400;text-transform:none;letter-spacing:0;font-size:11px}
+.list-body{overflow-y:auto;flex:1}
+.list-body::-webkit-scrollbar{width:4px}
+.list-body::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
+.run-item{padding:12px 14px;border-bottom:1px solid rgba(48,54,61,.5);cursor:pointer;transition:background .1s}
+.run-item:hover{background:var(--surface2)}
+.run-item.active{background:rgba(47,129,247,.08);border-left:3px solid var(--accent)}
+.run-id{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.run-date{font-size:11px;color:var(--muted);margin-top:3px}
+.run-bar{display:flex;gap:4px;margin-top:6px;flex-wrap:wrap}
+.rb{font-size:11px;font-weight:700;padding:2px 7px;border-radius:3px}
+.rb-pass{background:rgba(63,185,80,.15);color:var(--green)}
+.rb-fail{background:rgba(248,81,73,.12);color:var(--red)}
+.rb-skip{background:rgba(121,192,255,.1);color:var(--cyan)}
+
+/* ── Content area (cards + drawer) ── */
+.panel-content{flex:1;display:flex;overflow:hidden;min-height:0;min-width:0}
+
+/* ── Card area ── */
+.card-area{flex:1;display:flex;flex-direction:column;overflow:hidden;min-width:0}
+.card-toolbar{display:flex;align-items:center;gap:8px;padding:10px 16px;
+  background:var(--surface2);border-bottom:1px solid var(--border);flex-shrink:0;flex-wrap:wrap}
+.fb{font-size:12px;font-weight:500;padding:5px 12px;border-radius:20px;cursor:pointer;
+  background:none;border:1px solid transparent;color:var(--muted);transition:all .15s}
+.fb.active{border-color:var(--border);color:var(--text);background:var(--surface)}
+.fb:hover{color:var(--text)}
+.fb.fc-fail.active{border-color:rgba(248,81,73,.5);color:var(--red);background:rgba(248,81,73,.08)}
+.fb.fc-pass.active{border-color:rgba(63,185,80,.5);color:var(--green);background:rgba(63,185,80,.08)}
+.fb.fc-site.active{border-color:rgba(248,81,73,.5);color:var(--red);background:rgba(248,81,73,.08)}
+.fb.fc-test.active{border-color:rgba(210,153,34,.5);color:var(--yellow);background:rgba(210,153,34,.08)}
+.search-box{margin-left:auto;background:var(--surface);border:1px solid var(--border);
+  border-radius:6px;color:var(--text);font-size:13px;padding:6px 12px;outline:none;width:220px}
+.search-box:focus{border-color:var(--accent)}
+.search-box::placeholder{color:var(--muted)}
+.site-count{font-size:12px;color:var(--muted);white-space:nowrap}
+
+.card-grid{flex:1;overflow-y:auto;padding:16px;
+  display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px;align-content:start}
+.card-grid::-webkit-scrollbar{width:6px}
+.card-grid::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+
+/* ── Site card ── */
+.site-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);
+  border-left:4px solid var(--border);cursor:pointer;transition:border-color .15s,box-shadow .15s;
+  display:flex;flex-direction:column;gap:0;overflow:hidden}
+.site-card:hover{box-shadow:0 2px 12px rgba(0,0,0,.4)}
+.site-card.active{box-shadow:0 0 0 2px var(--accent)}
+.site-card.o-passed_api,.site-card.o-passed_manual{border-left-color:var(--green)}
+.site-card.o-failed{border-left-color:var(--red)}
+.site-card.o-skipped{border-left-color:var(--cyan)}
+.site-card.o-pending{border-left-color:var(--yellow)}
+
+.sc-top{padding:14px 16px 10px;display:flex;align-items:flex-start;gap:10px}
+.sc-icon{font-size:22px;flex-shrink:0;line-height:1;margin-top:1px}
+.sc-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px}
+.sc-name{font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.2}
+.sc-badges{display:flex;gap:5px;flex-wrap:wrap}
+.badge{font-size:11px;font-weight:700;padding:2px 7px;border-radius:3px}
+.b-passed_api,.b-passed_manual{background:rgba(63,185,80,.15);color:var(--green)}
+.b-failed{background:rgba(248,81,73,.12);color:var(--red)}
+.b-skipped{background:rgba(121,192,255,.1);color:var(--cyan)}
+.b-pending{background:rgba(210,153,34,.1);color:var(--yellow)}
+.b-tc-passed{background:rgba(63,185,80,.1);color:var(--green)}
+.b-tc-site-issue{background:rgba(248,81,73,.1);color:var(--red)}
+.b-tc-test-issue{background:rgba(210,153,34,.1);color:var(--yellow)}
+.b-tc-skipped{background:rgba(121,192,255,.1);color:var(--cyan)}
+.b-tc-unknown{background:var(--surface2);color:var(--muted)}
+
+.sc-reason{padding:0 16px 14px;font-size:13px;color:var(--muted);
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.5}
+.sc-reason:empty{display:none}
+
+/* ── Detail drawer ── */
+.detail-drawer{width:520px;flex-shrink:0;border-left:1px solid var(--border);
+  display:flex;flex-direction:column;overflow:hidden;background:var(--bg)}
+.detail-drawer.hidden{display:none}
+.drawer-head{padding:12px 16px;background:var(--surface);border-bottom:1px solid var(--border);
+  flex-shrink:0;display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-height:52px}
+.dh-name{font-size:15px;font-weight:700;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dh-close{background:none;border:1px solid var(--border);color:var(--muted);font-size:13px;
+  cursor:pointer;padding:4px 10px;border-radius:5px;flex-shrink:0}
+.dh-close:hover{color:var(--text);border-color:var(--muted)}
+.shb-outcome{font-size:11px;font-weight:700;padding:3px 8px;border-radius:4px}
+.so-passed_api,.so-passed_manual{background:rgba(63,185,80,.15);color:var(--green);border:1px solid rgba(63,185,80,.3)}
+.so-failed{background:rgba(248,81,73,.12);color:var(--red);border:1px solid rgba(248,81,73,.25)}
+.so-skipped{background:rgba(121,192,255,.1);color:var(--cyan);border:1px solid rgba(121,192,255,.2)}
+.so-pending{background:rgba(210,153,34,.1);color:var(--yellow);border:1px solid rgba(210,153,34,.2)}
+
+.tab-bar{display:flex;background:var(--surface);border-bottom:1px solid var(--border);flex-shrink:0}
+.tab-btn{padding:9px 14px;font-size:12px;font-weight:500;background:none;border:none;
+  border-bottom:2px solid transparent;color:var(--muted);cursor:pointer;transition:all .15s;
+  display:flex;align-items:center;gap:4px;margin-bottom:-1px}
+.tab-btn:hover{color:var(--text)}
+.tab-btn.active{color:var(--text);border-bottom-color:var(--accent)}
+.tab-content{flex:1;overflow:auto;display:none;padding:16px}
+.tab-content.active{display:flex;flex-direction:column;gap:12px}
+.tab-content::-webkit-scrollbar{width:5px}
+.tab-content::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
+
+/* ── Screenshot tab ── */
+.ss-viewer{display:flex;flex-direction:column;gap:10px}
+.ss-img-wrap{border:1px solid var(--border);border-radius:var(--r);overflow:hidden;background:#010409;
+  display:flex;align-items:center;justify-content:center;min-height:180px}
+.ss-img-wrap a{display:flex;width:100%}
+.ss-img-wrap img{max-width:100%;display:block;cursor:zoom-in}
+.ss-no-img{color:var(--muted);font-size:13px;padding:40px}
+.ss-meta{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.ss-meta b{color:var(--text)}
+
+/* ── HTML tab ── */
+.html-mode-row{display:flex;gap:5px;margin-bottom:8px}
+.html-toggle{font-size:11px;padding:4px 10px;border-radius:4px;cursor:pointer;border:1px solid var(--border);
+  background:none;color:var(--muted);transition:all .15s}
+.html-toggle.active{background:var(--surface);color:var(--text);border-color:var(--accent)}
+.html-source{font-size:11px;line-height:1.6;font-family:monospace;white-space:pre-wrap;word-break:break-all;
+  background:var(--surface2);border:1px solid var(--border);border-radius:var(--r);padding:12px;
+  overflow:auto;max-height:calc(100vh - 280px)}
+.html-preview-frame{width:100%;border:1px solid var(--border);border-radius:var(--r);
+  background:#fff;min-height:360px;max-height:calc(100vh - 280px)}
+.html-not-avail{color:var(--muted);font-size:13px;padding:20px 0;display:flex;flex-direction:column;gap:6px}
+.html-not-avail a{color:var(--accent);font-size:12px}
+
+/* ── Playwright tab ── */
+.pw-frame-wrap{flex:1;display:flex;flex-direction:column;gap:8px}
+.pw-frame{width:100%;border:1px solid var(--border);border-radius:var(--r);flex:1;min-height:400px}
+.pw-note{font-size:11px;color:var(--muted)}
+
+/* ── Logs tab ── */
+.log-section{margin-bottom:14px}
+.log-title{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.7px;
+  color:var(--muted);margin-bottom:8px}
+.log-table{width:100%;border-collapse:collapse;font-size:12px}
+.log-table th{font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);
+  text-align:left;padding:5px 10px;border-bottom:1px solid var(--border);background:var(--surface2)}
+.log-table td{padding:7px 10px;border-bottom:1px solid rgba(48,54,61,.4);vertical-align:top}
+.log-table tr:last-child td{border-bottom:none}
+.v-ok{color:var(--green)}.v-fail{color:var(--red)}.v-skip{color:var(--cyan)}
+.reason-cell{word-break:break-word;color:var(--muted);font-size:11px}
+.triage-row{display:flex;align-items:center;gap:8px;padding:10px 12px;
+  background:var(--surface2);border:1px solid var(--border);border-radius:var(--r);font-size:12px}
+.triage-signals{font-size:11px;color:var(--muted)}
+
+/* ── Empty states ── */
+.empty-state{display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:8px;padding:48px 24px;color:var(--muted);font-size:13px;text-align:center}
+.empty-state .icon{font-size:28px;opacity:.3}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header>
+    <div class="logo">📊</div>
+    <h1>Report Viewer</h1>
+    <span id="hdr-run-id" style="font-size:12px;color:var(--muted)"></span>
+    <div class="hdr-right">
+      <button class="btn btn-ghost btn-sm" id="btn-full-report" onclick="openFullReport()" disabled>Full Report ↗</button>
+      <a href="/" class="btn btn-ghost btn-sm">← Hub</a>
+    </div>
+  </header>
+
+  <div class="workspace">
+
+    <!-- Runs list -->
+    <div class="panel-runs">
+      <div class="ph">Runs <span id="run-count"></span></div>
+      <div class="list-body" id="runs-list">
+        <div class="empty-state"><div class="icon">⏳</div>Loading…</div>
+      </div>
+    </div>
+
+    <!-- Card area + detail drawer -->
+    <div class="panel-content">
+
+      <!-- Card grid -->
+      <div class="card-area">
+        <div class="card-toolbar">
+          <button class="fb active" data-filter="all"        onclick="setFilter('all')">All</button>
+          <button class="fb fc-fail" data-filter="failed"    onclick="setFilter('failed')">✖ Failed</button>
+          <button class="fb fc-pass" data-filter="passed"    onclick="setFilter('passed')">✔ Passed</button>
+          <button class="fb fc-site" data-filter="site-issue" onclick="setFilter('site-issue')">Site ⚠</button>
+          <button class="fb fc-test" data-filter="test-issue" onclick="setFilter('test-issue')">Test ⚠</button>
+          <span class="site-count" id="site-count"></span>
+          <button class="btn btn-ghost btn-sm" id="btn-queue" onclick="queueVisibleSites()" disabled style="margin-left:4px"></button>
+          <input class="search-box" type="text" id="site-search" placeholder="🔍  Search sites…" oninput="renderCards()"/>
+        </div>
+        <div class="card-grid" id="card-grid">
+          <div class="empty-state" style="grid-column:1/-1"><div class="icon">←</div>Select a run</div>
+        </div>
+      </div>
+
+      <!-- Detail drawer (hidden until card clicked) -->
+      <div class="detail-drawer hidden" id="detail-drawer">
+        <div class="drawer-head" id="drawer-head"></div>
+        <div class="tab-bar" id="drawer-tabs"></div>
+        <div id="tab-screenshot" class="tab-content"></div>
+        <div id="tab-html"       class="tab-content"></div>
+        <div id="tab-playwright" class="tab-content"></div>
+        <div id="tab-logs"       class="tab-content"></div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script>
+// Single page state: loaded runs, the selected run's manifest, the open site, active filter,
+// drawer tab, HTML mode, and the cached HTML for the open site (null = not loaded/unavailable).
+const S = {
+  runs: [], currentRunId: null, manifest: null,
+  currentSite: null, filter: 'all', tab: 'screenshot',
+  htmlMode: 'preview', htmlContent: null,
+  visibleSites: [],
+};
+
+// Boot: load the run list and open the newest run (runIds sort newest first server-side).
+async function init() {
+  try {
+    S.runs = await fetchJSON('/report/runs');
+    renderRunsList();
+    if (S.runs.length) selectRun(S.runs[0].runId);
+    else document.getElementById('runs-list').innerHTML =
+      '<div class="empty-state"><div class="icon">📭</div>No runs yet.<br>Complete a screenshot job first.</div>';
+  } catch {
+    document.getElementById('runs-list').innerHTML =
+      '<div class="empty-state"><div class="icon">⚠</div>Failed to load runs</div>';
+  }
+}
+
+// GET + JSON; throws on a non-2xx so callers show their own "failed to load" state.
+async function fetchJSON(url) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(r.status);
+  return r.json();
+}
+
+/* ── Runs ── */
+// Run list entries: date (runId chars 0–9) + time (runId "YYYY-MM-DD_HH-MM-SS" → HH:MM:SS).
+// Note: esc() does not escape single quotes, and runId/shopId are interpolated into inline
+// onclick handlers (quoted with single quotes) here and in renderCards, so an id containing
+// a single quote would break them.
+function renderRunsList() {
+  const el = document.getElementById('runs-list');
+  document.getElementById('run-count').textContent = S.runs.length;
+  if (!S.runs.length) { el.innerHTML = '<div class="empty-state"><div class="icon">📭</div>No runs</div>'; return; }
+  el.innerHTML = S.runs.map(r => {
+    const pass = (r.summary.passedApi||0)+(r.summary.passedManual||0);
+    const fail = r.summary.failed||0, skip = r.summary.skipped||0;
+    const time = r.runId.slice(11).replace(/-/g,':');
+    return `<div class="run-item${r.runId===S.currentRunId?' active':''}" onclick="selectRun('${esc(r.runId)}')">
+      <div class="run-id">${esc(r.runId.slice(0,10))}</div>
+      <div class="run-date">${esc(time)}</div>
+      <div class="run-bar">
+        ${pass?`<span class="rb rb-pass">✔ ${pass}</span>`:''}
+        ${fail?`<span class="rb rb-fail">✖ ${fail}</span>`:''}
+        ${skip?`<span class="rb rb-skip">⏭ ${skip}</span>`:''}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// Switch runs: reset the open site + cached HTML, close the drawer, load the manifest.
+async function selectRun(runId) {
+  S.currentRunId = runId; S.currentSite = null; S.htmlContent = null;
+  renderRunsList();
+  document.getElementById('hdr-run-id').textContent = runId;
+  document.getElementById('btn-full-report').disabled = false;
+  document.getElementById('card-grid').innerHTML =
+    '<div class="empty-state" style="grid-column:1/-1"><div class="icon">⏳</div>Loading…</div>';
+  closeDrawer();
+  try {
+    S.manifest = await fetchJSON(`/report/runs/${encodeURIComponent(runId)}`);
+    renderCards();
+  } catch {
+    document.getElementById('card-grid').innerHTML =
+      '<div class="empty-state" style="grid-column:1/-1"><div class="icon">⚠</div>Failed to load manifest</div>';
+  }
+}
+
+/* ── Card grid ── */
+// Filter buttons: all · failed · passed (API or manual) · site-issue · test-issue (triage).
+function setFilter(f) {
+  S.filter = f;
+  document.querySelectorAll('.fb').forEach(b => b.classList.toggle('active', b.dataset.filter===f));
+  renderCards();
+}
+
+// Apply filter + search, remember the visible set (for "Queue N"), draw the cards.
+function renderCards() {
+  if (!S.manifest) return;
+  const search = (document.getElementById('site-search').value||'').toLowerCase();
+  let sites = S.manifest.sites;
+  if (S.filter==='failed')     sites = sites.filter(s=>s.outcome==='failed');
+  if (S.filter==='passed')     sites = sites.filter(s=>s.outcome==='passed_api'||s.outcome==='passed_manual');
+  if (S.filter==='site-issue') sites = sites.filter(s=>s.triage.classification==='site-issue');
+  if (S.filter==='test-issue') sites = sites.filter(s=>s.triage.classification==='test-issue');
+  if (search) sites = sites.filter(s=>s.shopId.toLowerCase().includes(search));
+
+  S.visibleSites = sites;
+  document.getElementById('site-count').textContent = `${sites.length} / ${S.manifest.sites.length} sites`;
+  updateQueueBtn();
+
+  const grid = document.getElementById('card-grid');
+  if (!sites.length) {
+    grid.innerHTML = '<div class="empty-state" style="grid-column:1/-1"><div class="icon">🔍</div>No matches</div>';
+    return;
+  }
+
+  grid.innerHTML = sites.map(s => {
+    const icon   = outcomeIcon(s.outcome);
+    const tc     = s.triage.classification;
+    const reason = s.apiReason || s.manualReason || s.triage.signals.slice(0,3).join(' · ') || '';
+    const active = S.currentSite?.shopId === s.shopId ? ' active' : '';
+    return `<div class="site-card o-${esc(s.outcome)}${active}" onclick="selectSite('${esc(s.shopId)}')">
+      <div class="sc-top">
+        <div class="sc-icon">${icon}</div>
+        <div class="sc-info">
+          <div class="sc-name" title="${esc(s.shopId)}">${esc(s.shopId)}</div>
+          <div class="sc-badges">
+            <span class="badge b-${esc(s.outcome)}">${esc(outcomeLabel(s.outcome))}</span>
+            <span class="badge b-tc-${esc(tc)}">${esc(tc.replace(/-/g,' '))}</span>
+          </div>
+        </div>
+      </div>
+      ${reason ? `<div class="sc-reason">${esc(reason)}</div>` : ''}
+    </div>`;
+  }).join('');
+}
+
+/* ── Detail drawer ── */
+// Open the drawer for one site; clears the HTML cache so the new site's fragment is fetched.
+function selectSite(shopId) {
+  S.currentSite = S.manifest.sites.find(s=>s.shopId===shopId);
+  S.htmlContent = null;
+  if (!S.currentSite) return;
+  renderCards();
+  openDrawer(S.currentSite);
+}
+
+// Build drawer header, tab bar and all four tab bodies; lazily fetch HTML if that tab is active.
+function openDrawer(s) {
+  const drawer = document.getElementById('detail-drawer');
+  drawer.classList.remove('hidden');
+
+  const tc   = s.triage.classification;
+  const sigs = s.triage.signals.join(', ') || '—';
+
+  document.getElementById('drawer-head').innerHTML = `
+    <span class="dh-name" title="${esc(s.shopId)}">${esc(s.shopId)}</span>
+    <span class="shb-outcome so-${esc(s.outcome)}">${esc(outcomeLabel(s.outcome))}</span>
+    <span class="badge b-tc-${esc(tc)}">${esc(tc.replace(/-/g,' '))}</span>
+    ${s.apiHtmlUrl ? `<a href="${esc(s.apiHtmlUrl)}" target="_blank" class="btn btn-ghost btn-sm">API ↗</a>` : ''}
+    <button class="dh-close" onclick="closeDrawer()">✕</button>
+  `;
+
+  document.getElementById('drawer-tabs').innerHTML = `
+    <button class="tab-btn${S.tab==='screenshot'?' active':''}" onclick="switchTab('screenshot')">📸 Screenshot</button>
+    <button class="tab-btn${S.tab==='html'?' active':''}"       onclick="switchTab('html')">📄 HTML</button>
+    <button class="tab-btn${S.tab==='playwright'?' active':''}" onclick="switchTab('playwright')">🧪 Playwright</button>
+    <button class="tab-btn${S.tab==='logs'?' active':''}"       onclick="switchTab('logs')">📋 Logs</button>
+  `;
+
+  document.getElementById('tab-screenshot').innerHTML = renderScreenshotTab(s);
+  document.getElementById('tab-html').innerHTML       = renderHtmlTabShell(s);
+  document.getElementById('tab-playwright').innerHTML = renderPlaywrightTab();
+  document.getElementById('tab-logs').innerHTML       = renderLogsTab(s, sigs);
+
+  ['screenshot','html','playwright','logs'].forEach(t =>
+    document.getElementById('tab-'+t).classList.toggle('active', t===S.tab));
+
+  if (S.tab==='html') loadHtmlContent(s);
+}
+
+function closeDrawer() {
+  document.getElementById('detail-drawer').classList.add('hidden');
+  S.currentSite = null;
+  renderCards();
+}
+
+// Tab buttons are matched by the first 4 letters of their label text (e.g. "scre", "html").
+function switchTab(tab) {
+  S.tab = tab;
+  document.querySelectorAll('.tab-btn').forEach(b =>
+    b.classList.toggle('active', b.textContent.toLowerCase().includes(tab.slice(0,4))));
+  ['screenshot','html','playwright','logs'].forEach(t =>
+    document.getElementById('tab-'+t).classList.toggle('active', t===tab));
+  if (tab==='html' && S.currentSite) loadHtmlContent(S.currentSite);
+}
+
+/* ── Screenshot tab ── */
+// Screenshot from ~/Desktop/<run date>/<shop>/after.png via report.ts; falls back to a
+// "No screenshot available" box when the image 404s.
+function renderScreenshotTab(s) {
+  const src = `/report/screenshot/${encodeURIComponent(S.currentRunId)}/${encodeURIComponent(s.shopId)}`;
+  const dur = s.apiDurationMs ? (s.apiDurationMs/1000).toFixed(1)+'s' : '—';
+  return `<div class="ss-viewer">
+    <div class="ss-meta">
+      <span><b>Outcome</b> ${esc(s.outcome)}</span>
+      <span><b>Duration</b> ${dur}</span>
+      <span><b>Completed</b> ${s.completedAt?esc(s.completedAt.slice(11,19)):'—'}</span>
+      <a href="${src}" target="_blank" style="margin-left:auto;color:var(--accent);font-size:12px">Open full size ↗</a>
+    </div>
+    <div class="ss-img-wrap">
+      <a href="${src}" target="_blank">
+        <img src="${src}" alt="${esc(s.shopId)}"
+             onerror="this.closest('.ss-img-wrap').innerHTML='<div class=\\'ss-no-img\\'>No screenshot available</div>'"/>
+      </a>
+    </div>
+  </div>`;
+}
+
+/* ── HTML tab ── */
+// HTML tab chrome (Preview / Source toggle). The content is fetched by loadHtmlContent().
+function renderHtmlTabShell(s) {
+  if (!s.apiHtmlPath && !s.apiHtmlUrl) {
+    return `<div class="html-not-avail">
+      <div>HTML fragment was not captured for this run.</div>
+      ${s.apiHtmlUrl?`<a href="${esc(s.apiHtmlUrl)}" target="_blank">Open live API HTML ↗</a>`:''}
+    </div>`;
+  }
+  return `
+    <div class="html-mode-row">
+      <button class="html-toggle${S.htmlMode==='preview'?' active':''}" onclick="setHtmlMode('preview')">Preview</button>
+      <button class="html-toggle${S.htmlMode==='source'?' active':''}"  onclick="setHtmlMode('source')">Source</button>
+      ${s.apiHtmlUrl?`<a href="${esc(s.apiHtmlUrl)}" target="_blank" class="btn btn-ghost btn-sm" style="margin-left:auto">Live API ↗</a>`:''}
+    </div>
+    <div id="html-display"><div class="empty-state"><div class="icon">⏳</div>Loading…</div></div>`;
+}
+
+// Fetch the stored API HTML once per open site; a failed fetch leaves htmlContent null
+// (rendered as "not available", never as an empty page).
+async function loadHtmlContent(s) {
+  if (!s.apiHtmlPath && !s.apiHtmlUrl) return;
+  const display = document.getElementById('html-display');
+  if (!display) return;
+  if (S.htmlContent === null) {
+    try {
+      const r = await fetch(`/report/html/${encodeURIComponent(S.currentRunId)}/${encodeURIComponent(s.shopId)}`);
+      S.htmlContent = r.ok ? await r.text() : null;
+    } catch { S.htmlContent = null; }
+  }
+  renderHtmlDisplay(display);
+}
+
+// Source = escaped text in <pre>. Preview = srcdoc iframe with sandbox="allow-same-origin"
+// only — scripts in the captured page cannot run.
+function renderHtmlDisplay(display) {
+  if (!display) return;
+  if (S.htmlContent === null) {
+    display.innerHTML = `<div class="html-not-avail">
+      <div>HTML fragment not available.</div>
+      ${S.currentSite?.apiHtmlUrl?`<a href="${esc(S.currentSite.apiHtmlUrl)}" target="_blank">Open live API HTML ↗</a>`:''}
+    </div>`;
+    return;
+  }
+  if (S.htmlMode==='source') {
+    display.innerHTML = `<pre class="html-source">${escHtml(S.htmlContent)}</pre>`;
+  } else {
+    const frame = document.createElement('iframe');
+    frame.className = 'html-preview-frame';
+    frame.sandbox = 'allow-same-origin';
+    display.innerHTML = '';
+    display.appendChild(frame);
+    frame.srcdoc = S.htmlContent;
+  }
+}
+
+// Toggle Preview/Source and redraw (no refetch).
+function setHtmlMode(mode) {
+  S.htmlMode = mode;
+  document.querySelectorAll('.html-toggle').forEach(b =>
+    b.classList.toggle('active', b.textContent.toLowerCase().startsWith(mode.slice(0,4))));
+  const display = document.getElementById('html-display');
+  if (display) renderHtmlDisplay(display);
+}
+
+/* ── Playwright tab ── */
+// Embeds the Playwright HTML report through /report/pw/. Note: that route serves
+// <repo>/playwright-report/, while this repo's html reporter writes reports/html/ — the frame
+// may show a stale or missing report, and it is never per-site.
+function renderPlaywrightTab() {
+  return `<div class="pw-frame-wrap">
+    <div class="pw-note">Playwright HTML report (current run)</div>
+    <iframe class="pw-frame" src="/report/pw/index.html"
+            sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
+            title="Playwright Report"></iframe>
+  </div>`;
+}
+
+/* ── Logs tab ── */
+// Phase log (API + manual rows), triage class + signals, and timestamps for one site.
+function renderLogsTab(s, sigs) {
+  const rows = [];
+  if (s.apiOutcome) {
+    const dur = s.apiDurationMs?(s.apiDurationMs/1000).toFixed(1)+'s':'—';
+    rows.push(`<tr><td>API capture</td>
+      <td class="v-${s.apiOutcome==='success'?'ok':'fail'}">${esc(s.apiOutcome)}</td>
+      <td>${dur}</td><td class="reason-cell">${esc(s.apiReason||'—')}</td></tr>`);
+  }
+  if (s.manualOutcome) {
+    rows.push(`<tr><td>Manual fallback</td>
+      <td class="v-${s.manualOutcome==='success'?'ok':'fail'}">${esc(s.manualOutcome)}</td>
+      <td>—</td><td class="reason-cell">${esc(s.manualReason||'—')}</td></tr>`);
+  }
+  const tc = s.triage.classification;
+  return `
+    <div class="log-section">
+      <div class="log-title">Phase Log</div>
+      <table class="log-table">
+        <thead><tr><th>Phase</th><th>Status</th><th>Duration</th><th>Reason</th></tr></thead>
+        <tbody>${rows.join('')||'<tr><td colspan="4" style="color:var(--muted)">No data</td></tr>'}</tbody>
+      </table>
+    </div>
+    <div class="log-section">
+      <div class="log-title">Triage</div>
+      <div class="triage-row">
+        <span class="badge b-tc-${esc(tc)}">${esc(tc.replace(/-/g,' '))}</span>
+        <span class="triage-signals">Signals: ${esc(sigs)}</span>
+      </div>
+    </div>
+    <div class="log-section">
+      <div class="log-title">Timing</div>
+      <table class="log-table">
+        <thead><tr><th>Field</th><th>Value</th></tr></thead>
+        <tbody>
+          <tr><td>Started</td><td>${esc(s.startedAt||'—')}</td></tr>
+          <tr><td>Completed</td><td>${esc(s.completedAt||'—')}</td></tr>
+          <tr><td>API duration</td><td>${s.apiDurationMs?(s.apiDurationMs/1000).toFixed(2)+'s':'—'}</td></tr>
+        </tbody>
+      </table>
+    </div>`;
+}
+
+/* ── Queue visible sites into screenshot job ── */
+// "Queue N →" label/enabled state follows the visible card count.
+function updateQueueBtn() {
+  const btn = document.getElementById('btn-queue');
+  if (!btn) return;
+  const n = S.visibleSites.length;
+  btn.disabled = n === 0;
+  btn.textContent = n ? `Queue ${n} →` : 'Queue';
+}
+
+// Start a NEW screenshot run in the hub for every visible site (replaces the hub's current
+// in-memory run). Button text reports the outcome for 2.5s.
+async function queueVisibleSites() {
+  const ids = S.visibleSites.map(s => s.shopId);
+  if (!ids.length) return;
+  const btn = document.getElementById('btn-queue');
+  btn.disabled = true;
+  btn.textContent = 'Queuing…';
+  try {
+    const r = await fetch('/ss/run', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ shopIds: ids, skipIfExists: false }),
+    });
+    if (r.ok) {
+      btn.textContent = `✔ Queued ${ids.length}`;
+      setTimeout(() => { btn.disabled = false; updateQueueBtn(); }, 2500);
+    } else {
+      btn.textContent = `Error ${r.status}`;
+      setTimeout(() => { btn.disabled = false; updateQueueBtn(); }, 2500);
+    }
+  } catch (e) {
+    btn.textContent = 'Error';
+    setTimeout(() => { btn.disabled = false; updateQueueBtn(); }, 2500);
+  }
+}
+
+// Merged one-page report for the selected run (report.ts buildFullReport).
+function openFullReport() {
+  if (S.currentRunId) window.open(`/report/full/${encodeURIComponent(S.currentRunId)}`, '_blank');
+}
+
+// Outcome → glyph / label. Unknown outcomes show "?" / the raw value, never a pass.
+function outcomeIcon(o) {
+  return {passed_api:'✔',passed_manual:'✔',failed:'✖',skipped:'⏭',pending:'⏳'}[o]??'?';
+}
+function outcomeLabel(o) {
+  return {passed_api:'✔ API',passed_manual:'✔ Recovered',failed:'✖ Failed',
+          skipped:'⏭ Skipped',pending:'⏳ Pending'}[o]??o;
+}
+// esc: for attributes + text (also escapes double quotes). escHtml: text only. Neither
+// escapes single quotes.
+function esc(s) {
+  return String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function escHtml(s) {
+  return String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+init();
+</script>
+</body>
+</html>

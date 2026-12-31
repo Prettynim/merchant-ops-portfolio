@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Merchant Issue Detection — next</title>
+<link rel="stylesheet" href="/next/app.css">
+<!-- Classic ↔ NEXT in one tab, both kept open (view-switch.js — shared with the classic page). -->
+<script src="/next/view-switch.js"></script>
+<!-- Vendored, served from disk: the hub works offline (docs/redesign/SPEC.md §0.8). -->
+<script type="importmap">
+{ "imports": { "preact": "/next/vendor/preact.js", "preact/hooks": "/next/vendor/preact-hooks.js", "htm": "/next/vendor/htm.js" } }
+</script>
+</head>
+<body>
+<div id="app"><p class="boot">Loading…</p></div>
+<script type="module" src="/next/app.js"></script>
+</body>
+</html>

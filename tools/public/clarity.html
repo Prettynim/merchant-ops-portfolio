@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<!--
+  tools/public/analytics.html — Analytics Email Admin (served by the hub at GET /analytics).
+
+  What it is for: build the Analytics admin URL that sends one of three Shopping Agent emails
+  (Final · Script · Final Follow-up) to a batch of merchants. The page itself sends NOTHING:
+  it only assembles `https://example.invalid<page>?adIds=a,b,c` for the
+  current batch of 100, which a human copies or opens and submits in Analytics.
+
+  Inputs: `?adIds=` on this page's own URL (how the hub's Email Tools hands a list over), or
+  an uploaded CSV with an "AdID" column. "Already Sent" removes pasted adIDs from the queue
+  and NAMES any that did not match (an unmatched id would be mailed twice).
+
+  Rules it follows: adIDs are canonicalised on both sides before comparing — BOM, U+200B,
+  bullets, quotes and URL wrappers all land on the first token (OPERATING-RULES.md §6);
+  `https-` is a legal adID prefix, so only a real `scheme://` is stripped. The adIds list
+  uses RAW commas — Analytics does not accept %2C (see the Analytics adIds URL note in memory).
+
+  State is in-page only (no storage, no server calls). Newer ledger-based sending lives in
+  the hub's 📧 Email Tools tab (email-ledger.ts); this page is the older manual helper.
+-->
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Analytics Email Admin</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0d1117;--surface:#161b22;--surface2:#1c2128;--border:#30363d;
+  --text:#e6edf3;--muted:#8b949e;--accent:#2f81f7;
+  --green:#3fb950;--red:#f85149;--yellow:#d29922;--cyan:#79c0ff;
+}
+html,body{height:100%;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
+  background:var(--bg);color:var(--text);font-size:13px}
+
+/* Dark theme tokens above; #app is hidden until init() has parsed the inputs. */
+/* ── App ── */
+#app{display:none;flex-direction:column;height:100vh}
+#app.show{display:flex}
+
+/* ── Header ── */
+header{background:var(--surface);border-bottom:1px solid var(--border);
+  height:46px;display:flex;align-items:center;padding:0 16px;gap:10px;flex-shrink:0}
+.logo{width:26px;height:26px;background:var(--accent);border-radius:6px;
+  display:flex;align-items:center;justify-content:center;font-size:13px}
+header h1{font-size:13px;font-weight:700}
+.hdr-stats{margin-left:auto;font-size:11px;color:var(--muted);display:flex;gap:14px}
+.hdr-stats b{color:var(--text)}
+.back-link{font-size:11px;color:var(--muted);text-decoration:none;
+  border:1px solid var(--border);border-radius:4px;padding:3px 9px}
+.back-link:hover{color:var(--text);border-color:var(--accent)}
+
+/* ── Workspace ── */
+.workspace{display:flex;flex:1;overflow:hidden;min-height:0}
+
+/* ── Left panel ── */
+.left-panel{flex:1;display:flex;flex-direction:column;overflow:hidden;
+  border-right:1px solid var(--border)}
+
+.panel-head{padding:10px 14px;background:var(--surface2);border-bottom:1px solid var(--border);
+  flex-shrink:0}
+.panel-title{font-size:9px;font-weight:700;text-transform:uppercase;
+  letter-spacing:1px;color:var(--muted);margin-bottom:8px}
+
+/* ── Toggle buttons ── */
+.toggles{display:flex;gap:4px;flex-wrap:wrap}
+.tog{padding:5px 13px;font-size:11px;font-weight:500;border-radius:5px;cursor:pointer;
+  border:1px solid var(--border);background:none;color:var(--muted);
+  transition:all .15s;white-space:nowrap}
+.tog:hover{color:var(--text);border-color:var(--accent)}
+.tog.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+
+/* ── URL bar ── */
+.url-bar{padding:10px 14px;background:var(--surface);border-bottom:1px solid var(--border);
+  flex-shrink:0;display:flex;align-items:center;gap:8px;min-height:46px}
+.url-text{font-family:monospace;font-size:10px;color:var(--cyan);flex:1;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  background:var(--surface2);border:1px solid var(--border);border-radius:4px;
+  padding:5px 9px;cursor:default}
+.url-text.empty{color:var(--muted);font-style:italic}
+.btn{display:inline-flex;align-items:center;gap:4px;padding:5px 11px;border-radius:5px;
+  font-size:11px;font-weight:500;cursor:pointer;border:none;
+  transition:filter .15s,opacity .15s;white-space:nowrap;flex-shrink:0}
+.btn:disabled{opacity:.35;cursor:not-allowed}
+.btn-ghost{background:var(--surface2);color:var(--text);border:1px solid var(--border)}
+.btn-ghost:not(:disabled):hover{border-color:var(--accent);color:var(--accent)}
+.btn-accent{background:var(--accent);color:#fff}
+.btn-accent:not(:disabled):hover{filter:brightness(1.1)}
+.btn-sm{padding:4px 9px;font-size:10px}
+
+/* ── List area ── */
+.list-wrap{flex:1;display:flex;flex-direction:column;overflow:hidden;min-height:0}
+.list-toolbar{padding:7px 12px;border-bottom:1px solid var(--border);
+  display:flex;align-items:center;gap:8px;flex-shrink:0;background:var(--surface2)}
+.list-count{font-size:10px;color:var(--muted)}
+.list-count b{color:var(--text)}
+.list-body{flex:1;overflow-y:auto;padding:4px 0}
+.list-body::-webkit-scrollbar{width:4px}
+.list-body::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
+
+.adid-row{display:flex;align-items:center;padding:4px 14px;font-size:11px;
+  font-family:monospace;line-height:1.5;border-bottom:1px solid rgba(48,54,61,.35)}
+.adid-row:last-child{border-bottom:none}
+.adid-row:hover{background:var(--surface2)}
+.adid-domain{flex:1;color:var(--text)}
+.adid-warn{font-size:9px;color:var(--yellow);margin-left:6px;
+  background:rgba(210,153,34,.1);border:1px solid rgba(210,153,34,.2);
+  border-radius:3px;padding:1px 5px;flex-shrink:0}
+
+.list-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:6px;padding:40px;color:var(--muted);font-size:11px;text-align:center}
+.list-empty .icon{font-size:24px;opacity:.3}
+
+/* ── Right panel ── */
+.right-panel{width:340px;flex-shrink:0;display:flex;flex-direction:column;overflow:hidden}
+
+.rp-body{flex:1;display:flex;flex-direction:column;padding:14px;gap:10px;overflow-y:auto}
+.rp-body::-webkit-scrollbar{width:4px}
+.rp-body::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
+
+.field-label{font-size:9px;font-weight:700;text-transform:uppercase;
+  letter-spacing:.7px;color:var(--muted);margin-bottom:5px;display:block}
+.field-hint{font-size:10px;color:var(--muted);margin-bottom:8px;line-height:1.4}
+
+textarea{width:100%;background:var(--surface2);border:1px solid var(--border);
+  border-radius:6px;color:var(--text);font-family:monospace;font-size:11px;
+  padding:8px 10px;outline:none;resize:vertical;line-height:1.7;
+  min-height:200px;transition:border-color .15s}
+textarea:focus{border-color:var(--accent)}
+textarea::placeholder{color:var(--muted)}
+
+.remove-btn{width:100%;padding:8px;font-size:12px;font-weight:600;
+  background:var(--red);color:#fff;border:none;border-radius:6px;
+  cursor:pointer;transition:filter .15s,opacity .15s}
+.remove-btn:hover{filter:brightness(1.1)}
+.remove-btn:disabled{opacity:.35;cursor:not-allowed}
+
+/* ── Feedback toast ── */
+#feedback{position:fixed;bottom:20px;right:20px;padding:8px 14px;border-radius:6px;
+  font-size:11px;font-weight:600;opacity:0;pointer-events:none;
+  transition:opacity .2s;z-index:999}
+#feedback.show{opacity:1}
+#feedback.ok{background:rgba(63,185,80,.15);color:var(--green);
+  border:1px solid rgba(63,185,80,.3)}
+#feedback.info{background:rgba(47,129,247,.12);color:var(--cyan);
+  border:1px solid rgba(47,129,247,.25)}
+#feedback.warn{background:rgba(210,153,34,.12);color:var(--yellow);
+  border:1px solid rgba(210,153,34,.25)}
+</style>
+</head>
+<body>
+
+<!-- Main app: header (queue count) · left = email type + URL bar + batch list · right = "Already Sent" remover -->
+<div id="app">
+  <header>
+    <div class="logo">📧</div>
+    <h1>Analytics Email Admin</h1>
+    <div class="hdr-stats">
+      <span>Queue: <b id="stat-queue">0</b></span>
+    </div>
+    <a href="/" class="back-link">← Hub</a>
+  </header>
+
+  <div class="workspace">
+
+    <!-- Left panel -->
+    <div class="left-panel">
+      <div class="panel-head">
+        <div class="panel-title">Email Type</div>
+        <div class="toggles">
+          <button class="tog active" data-type="final">Final Email</button>
+          <button class="tog"        data-type="script">Script Email</button>
+          <button class="tog"        data-type="followup">Final Follow-up Email</button>
+        </div>
+        <div style="margin-top:8px;display:flex;align-items:center;gap:8px">
+          <button class="btn btn-ghost btn-sm" id="btn-csv-upload">Upload CSV</button>
+          <span id="csv-filename" style="font-size:10px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1"></span>
+        </div>
+        <input type="file" id="csv-file-input" accept=".csv" style="display:none">
+      </div>
+
+      <div class="url-bar">
+        <div class="url-text" id="url-display" title=""></div>
+        <button class="btn btn-ghost btn-sm" id="btn-copy">Copy URL</button>
+        <button class="btn btn-accent btn-sm" id="btn-open">Open ↗</button>
+      </div>
+
+      <div class="list-wrap">
+        <div class="list-toolbar">
+          <span class="list-count" id="list-count"><b>0</b> domains in queue</span>
+          <div id="batch-nav" style="margin-left:auto;display:none;align-items:center;gap:4px">
+            <button class="btn btn-ghost btn-sm" id="btn-prev">← Prev</button>
+            <button class="btn btn-ghost btn-sm" id="btn-next">Next →</button>
+          </div>
+        </div>
+        <div class="list-body" id="adids-list"></div>
+      </div>
+    </div>
+
+    <!-- Right panel -->
+    <div class="right-panel">
+      <div class="panel-head">
+        <div class="panel-title">Already Sent</div>
+      </div>
+      <div class="rp-body">
+        <div>
+          <span class="field-label">Domains to remove</span>
+          <p class="field-hint">
+            Paste domains that already received an email.<br>
+            One per line or comma-separated.
+          </p>
+          <textarea id="already-sent-input"
+            placeholder="sample-store.example&#10;sample-store.example"></textarea>
+        </div>
+        <button class="remove-btn" id="btn-remove">Remove Already Sent</button>
+        <div id="remove-result" style="font-size:11px;color:var(--muted);min-height:16px"></div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- Toast -->
+<div id="feedback"></div>
+
+<script>
+(function () {
+
+  // ── Constants ────────────────────────────────────────────────────────────────
+
+  // Analytics admin pages, one per email type (public Analytics host, not an internal one).
+  const BASE_URLS = {
+    final:    'https://example.invalid',
+    script:   'https://example.invalid',
+    followup: 'https://example.invalid',
+  };
+
+  const LABELS = {
+    final:    'Final Email',
+    script:   'Script Email',
+    followup: 'Final Follow-up Email',
+  };
+
+  // ── State ────────────────────────────────────────────────────────────────────
+
+  // Analytics takes at most one batch per URL; 100 keeps the URL a manageable length.
+  const BATCH_SIZE = 100;
+
+  let queue      = [];   // full adIds list (source of truth)
+  let batches    = [];   // queue split into BATCH_SIZE chunks
+  let batchIdx   = 0;    // current batch index (0-based)
+  let activeType = 'final';
+
+  // ── Init ─────────────────────────────────────────────────────────────────────
+
+  // Boot: read ?adIds= (if any), split into batches, reveal the app, wire events.
+  function init() {
+    const params = new URLSearchParams(window.location.search);
+    const raw    = params.get('adIds');
+
+    if (raw && raw.trim()) {
+      queue = parseTextarea(raw);
+    }
+
+    computeBatches();
+    document.getElementById('app').classList.add('show');
+    render();
+    bindEvents();
+  }
+
+  // ── Normalize ─────────────────────────────────────────────────────────────────
+
+  // adIds reach these boxes by copy/paste — from the portal table, from Excel, or
+  // from the URL this tool itself built. Each of those carries something the old
+  // split(/[\n,]+/) + trim() could not see, and it lands on the FIRST token:
+  //   "https://example.invalid"
+  //   a zero-width char (U+200B) copied out of an HTML table — trim() does NOT strip it
+  //   a wrapping quote, a bullet, a header cell, a tab-separated second column
+  // One dirty token silently survived the "Already Sent" filter and got mailed twice.
+
+  // A header cell pasted along with the data ("AdID", "Domains", …) — dropped, not queued.
+  const HEADER_RE = /^(ad ?ids?|advertiser ?ids?|domains?|stores?|urls?|brands?)$/;
+
+  // One token -> one canonical adId ('' when the token is not one).
+  function canonId(tok) {
+    let s = String(tok == null ? '' : tok)
+      .replace(/[\u200B-\u200D\u2060\uFEFF]/g, '')             // zero-width / BOM
+      .replace(/^\s*(?:[-*\u2022>]+\s+|\d{1,3}[.)]\s+)/, '')   // bullet / "1." numbering
+      .trim()
+      .replace(/^["'<(\[]+/, '').replace(/["'>)\]]+$/, '')     // wrapping quotes / brackets
+      .replace(/[.,;:|]+$/, '')                                // trailing punctuation
+      .trim()
+      .toLowerCase();
+    if (!s) return '';
+    // strip a real URI scheme only — adIds legitimately START with "https-"
+    s = s.replace(/^[a-z][a-z0-9+.-]*:\/\//, '').replace(/^www\./, '').split(/[\/?#]/)[0];
+    // a leftover bullet ("-", "1") splits off as its own token: an adId always has a letter
+    if (!s || !/[a-z]/.test(s) || HEADER_RE.test(s)) return '';
+    return s;
+  }
+
+  // Canonicalise every token, drop empties, de-duplicate (first occurrence keeps its place).
+  function normalize(items) {
+    return [...new Set(items.map(canonId).filter(Boolean))];
+  }
+
+  // Raw paste -> deduped canonical adIds. A pasted tool URL is unwrapped via its
+  // ?adIds= list; otherwise its first id stays glued to the URL and never matches.
+  function parseTextarea(value) {
+    const text = String(value == null ? '' : value).replace(/https?:\/\/[^\s,;|]+/gi, u => {
+      const m = /[?&]adids=([^&#]*)/i.exec(u);
+      return m ? ' ' + decodeURIComponent(m[1].replace(/\+/g, ' ')) + ' ' : u;
+    });
+    return normalize(text.split(/[\s,;|]+/));
+  }
+
+  // Minimal CSV splitter: toggles on quotes (no "" escape handling), splits on commas.
+  function splitCSVLine(line) {
+    const cols = [];
+    let cur = '', inQ = false;
+    for (const ch of line) {
+      if (ch === '"')           { inQ = !inQ; }
+      else if (ch === ',' && !inQ) { cols.push(cur); cur = ''; }
+      else                      { cur += ch; }
+    }
+    cols.push(cur);
+    return cols.map(c => c.trim());
+  }
+
+  // AdID column from an uploaded CSV. Returns null when there is no header literally named
+  // "adid" (case-insensitive) — "Advertiser ID" is NOT recognised — and [] for no data rows.
+  function parseCSV(text) {
+    const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+    if (lines.length < 2) return null;
+    const headers = splitCSVLine(lines[0]).map(h => h.replace(/^["']|["']$/g, '').toLowerCase());
+    const col = headers.indexOf('adid');
+    if (col === -1) return null;
+    return lines.slice(1).map(l => {
+      const v = splitCSVLine(l)[col] || '';
+      return v.replace(/^["']|["']$/g, '');
+    }).filter(Boolean);
+  }
+
+  // Replace the queue with the CSV's ids (canonicalised) and start again at batch 1.
+  function handleCsvUpload(file) {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = e => {
+      const ids = parseCSV(e.target.result);
+      if (ids === null) {
+        toast('No "AdID" column found in CSV', 'warn');
+        return;
+      }
+      if (!ids.length) {
+        toast('CSV has no data rows', 'warn');
+        return;
+      }
+      queue    = normalize(ids);
+      batchIdx = 0;
+      computeBatches();
+      document.getElementById('csv-filename').textContent = `${file.name} — ${queue.length} domains`;
+      document.getElementById('remove-result').textContent = '';
+      render();
+      toast(`Loaded ${queue.length} domains from CSV`, 'ok');
+    };
+    reader.readAsText(file);
+  }
+
+  // ── Batch helpers ─────────────────────────────────────────────────────────────
+
+  // Re-chunk the queue into BATCH_SIZE batches; always at least one (possibly empty) batch,
+  // and keep the current batch index in range after the queue shrinks.
+  function computeBatches() {
+    batches = [];
+    for (let i = 0; i < queue.length; i += BATCH_SIZE) {
+      batches.push(queue.slice(i, i + BATCH_SIZE));
+    }
+    if (!batches.length) batches = [[]];
+    batchIdx = Math.min(batchIdx, Math.max(0, batches.length - 1));
+  }
+
+  function currentBatch() {
+    return batches[batchIdx] || [];
+  }
+
+  // ── URL building ──────────────────────────────────────────────────────────────
+
+  // URL for the CURRENT batch only ('' when empty — the Copy/Open buttons then disable).
+  function buildUrl(type) {
+    const batch = currentBatch();
+    if (!batch.length) return '';
+    // Raw commas — Analytics parses the comma-separated list directly
+    return `${BASE_URLS[type]}?adIds=${batch.join(',')}`;
+  }
+
+  // ── Render ────────────────────────────────────────────────────────────────────
+
+  // Full redraw: URL bar, batch list, header count.
+  function render() {
+    renderUrlBar();
+    renderList();
+    renderStats();
+  }
+
+  function renderUrlBar() {
+    const url  = buildUrl(activeType);
+    const disp = document.getElementById('url-display');
+    const btnCopy = document.getElementById('btn-copy');
+    const btnOpen = document.getElementById('btn-open');
+
+    if (url) {
+      disp.textContent = url;
+      disp.title       = url;
+      disp.classList.remove('empty');
+    } else {
+      disp.textContent = 'No domains in queue';
+      disp.title       = '';
+      disp.classList.add('empty');
+    }
+
+    btnCopy.disabled = !url;
+    btnOpen.disabled = !url;
+  }
+
+  // Batch list + pager. Non-myshopify ids get a "non-shopify" tag as a visual warning only.
+  function renderList() {
+    const batch   = currentBatch();
+    const total   = queue.length;
+    const navEl   = document.getElementById('batch-nav');
+    const countEl = document.getElementById('list-count');
+
+    if (batches.length > 1) {
+      const start = batchIdx * BATCH_SIZE + 1;
+      const end   = start + batch.length - 1;
+      countEl.innerHTML = `Batch <b>${batchIdx + 1}</b> / ${batches.length} &nbsp;·&nbsp; <b>${start}–${end}</b> of ${total} total`;
+      navEl.style.display = 'flex';
+      document.getElementById('btn-prev').disabled = batchIdx === 0;
+      document.getElementById('btn-next').disabled = batchIdx >= batches.length - 1;
+    } else {
+      countEl.innerHTML = `<b>${total}</b> domain${total !== 1 ? 's' : ''} in queue`;
+      navEl.style.display = 'none';
+    }
+
+    const el = document.getElementById('adids-list');
+    if (!batch.length) {
+      el.innerHTML = '<div class="list-empty"><div class="icon">📭</div>Upload a CSV or provide ?adIds=… in the URL</div>';
+      return;
+    }
+
+    el.innerHTML = batch.map(domain => {
+      const warn = !domain.endsWith('.myshopify.com')
+        ? '<span class="adid-warn">non-shopify</span>' : '';
+      return `<div class="adid-row">
+        <span class="adid-domain">${escHtml(domain)}</span>
+        ${warn}
+      </div>`;
+    }).join('');
+  }
+
+  function renderStats() {
+    document.getElementById('stat-queue').textContent = queue.length;
+  }
+
+  // ── Events ────────────────────────────────────────────────────────────────────
+
+  // All click/change handlers; called once from init().
+  function bindEvents() {
+    // Toggle buttons
+    document.querySelectorAll('.tog').forEach(btn => {
+      btn.addEventListener('click', () => {
+        activeType = btn.dataset.type;
+        document.querySelectorAll('.tog').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        renderUrlBar();
+      });
+    });
+
+    // Copy URL
+    document.getElementById('btn-copy').addEventListener('click', () => {
+      const url = buildUrl(activeType);
+      if (!url) return;
+      navigator.clipboard.writeText(url).then(() => {
+        toast(`URL copied — ${LABELS[activeType]}`, 'ok');
+      }).catch(() => {
+        // Fallback for older browsers
+        const ta = document.createElement('textarea');
+        ta.value = url;
+        ta.style.position = 'fixed';
+        ta.style.opacity  = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        toast(`URL copied — ${LABELS[activeType]}`, 'ok');
+      });
+    });
+
+    // Open in browser
+    document.getElementById('btn-open').addEventListener('click', () => {
+      const url = buildUrl(activeType);
+      if (url) window.open(url, '_blank');
+    });
+
+    // CSV upload
+    document.getElementById('btn-csv-upload').addEventListener('click', () => {
+      document.getElementById('csv-file-input').value = '';
+      document.getElementById('csv-file-input').click();
+    });
+    document.getElementById('csv-file-input').addEventListener('change', e => {
+      handleCsvUpload(e.target.files[0]);
+    });
+
+    // Batch navigation
+    document.getElementById('btn-prev').addEventListener('click', () => {
+      if (batchIdx > 0) { batchIdx--; render(); }
+    });
+    document.getElementById('btn-next').addEventListener('click', () => {
+      if (batchIdx < batches.length - 1) { batchIdx++; render(); }
+    });
+
+    // Remove already sent
+    document.getElementById('btn-remove').addEventListener('click', handleRemove);
+  }
+
+  // "Remove Already Sent": canonicalise the pasted ids, drop them from the queue, and
+  // report removed + not-in-queue separately.
+  function handleRemove() {
+    const raw  = document.getElementById('already-sent-input').value;
+    const sent = parseTextarea(raw);
+
+    if (!sent.length) {
+      toast('Nothing to remove — textarea is empty', 'warn');
+      return;
+    }
+
+    const inQueue = new Set(queue);
+    // A sent id matching NOTHING is named, never swallowed: an unmatched entry means
+    // that merchant is still in the queue and is about to be emailed a second time.
+    const missed  = sent.filter(d => !inQueue.has(d));
+    const sentSet = new Set(sent);
+    const before  = queue.length;
+    queue = queue.filter(d => !sentSet.has(d));
+    const removed = before - queue.length;
+    computeBatches();
+
+    const resultEl = document.getElementById('remove-result');
+    let msg = removed > 0
+      ? `✔ Removed ${removed} domain${removed !== 1 ? 's' : ''} from queue`
+      : 'No matching domains found in queue';
+    if (missed.length) {
+      msg += ` · ⚠ ${missed.length} not in queue: `
+           + missed.slice(0, 6).join(', ') + (missed.length > 6 ? ' …' : '');
+    }
+    resultEl.textContent = msg;
+    resultEl.style.color = missed.length ? 'var(--yellow)'
+                         : (removed > 0 ? 'var(--green)' : 'var(--muted)');
+
+    if (missed.length) {
+      toast(`${removed} removed · ${missed.length} not in queue`, 'warn');
+    } else if (removed > 0) {
+      toast(`Removed ${removed} domain${removed !== 1 ? 's' : ''}`, 'ok');
+    } else {
+      toast('No matches found', 'warn');
+    }
+
+    render();
+  }
+
+  // ── Toast ─────────────────────────────────────────────────────────────────────
+
+  let toastTimer;
+  // Bottom-right notice for 2.5s; type = ok | info | warn (CSS classes above).
+  function toast(msg, type = 'info') {
+    const el = document.getElementById('feedback');
+    el.textContent = msg;
+    el.className   = `show ${type}`;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { el.classList.remove('show'); }, 2500);
+  }
+
+  // ── Utility ───────────────────────────────────────────────────────────────────
+
+  // Escape text before it goes into innerHTML (ids come from user paste / CSV).
+  function escHtml(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
+  // ── Boot ──────────────────────────────────────────────────────────────────────
+
+  init();
+
+})();
+</script>
+</body>
+</html>

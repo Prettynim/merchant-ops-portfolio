@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hub redesign prototype</title>
+<meta name="claude:search" content="A clickable prototype of a redesigned merchant onboarding operations hub, with Today, Merchants, Tools and History views. A Today board of plain-language work cards moves through review, sending, verifying and done; a merchant detail drawer shows onboarding steps as a subway line with the next step highlighted. Includes a command palette, glossary hovers, a hold-to-confirm review sheet and an activity dock. Kanban board, inbox, ops console mock-up.">
+<link rel="preconnect" href="https://example.invalid">
+<link href="https://example.invalid" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#f5f6fb,#0f1117);--surf:light-dark(#fff,#171a22);--surf2:light-dark(#f0f2f8,#1e222c);
+--line:light-dark(#dde1ec,#2b303c);--ink:light-dark(#161b26,#e8eaf0);--ink2:light-dark(#344054,#c3c8d4);--mute:light-dark(#5d6679,#959cad);
+--acc:light-dark(#4f46e5,#8b85ff);--accs:light-dark(rgba(79,70,229,.08),rgba(139,133,255,.14));
+--write:light-dark(#c11574,#f06bb0);--ok:light-dark(#067647,#4cc38a);--okb:light-dark(#ecfdf3,#13251c);
+--bad:light-dark(#b42318,#ff8a80);--badb:light-dark(#fef3f2,#2a1515);--warn:light-dark(#a15c07,#f0b54a);--warnb:light-dark(#fffaeb,#2a2212);
+--unk:light-dark(#475467,#a3abba);--hero:light-dark(#4f46e5,#24215a);--heroink:#fff}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,"Segoe UI",system-ui,sans-serif;overflow-x:clip}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+h1,h2,h3{margin:0;line-height:1.1}
+a{color:var(--acc)}
+pre{overflow-x:auto;margin:0}
+.scroll{overflow-x:auto}
+
+/* top bar */
+header{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:10px;padding:10px max(3vw,16px);background:var(--surf);border-bottom:1px solid var(--line)}
+.logo{display:flex;align-items:center;gap:8px;font-weight:700}
+.logo svg{flex:none}
+nav{display:flex;gap:4px}
+nav a{padding:8px 14px;border-radius:999px;text-decoration:none;color:var(--ink2);font-weight:500;min-height:40px;display:flex;align-items:center}
+nav a[aria-current=page]{background:var(--accs);color:var(--acc)}
+.kbtn{margin-left:auto;flex:0 1 340px;display:flex;align-items:center;gap:10px;min-height:40px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--surf2);color:var(--mute);white-space:nowrap;overflow:hidden;text-align:left}
+.logo{white-space:nowrap}#runbtn{white-space:nowrap}
+kbd{font:12px Inter,sans-serif;border:1px solid var(--line);border-radius:5px;padding:1px 6px;background:var(--surf);margin-left:auto}
+.sample{font-size:13px;color:var(--mute)}
+
+/* hero */
+.hero{background:var(--hero);color:var(--heroink);padding:24px max(3vw,16px) 26px}
+.hero .in{max-width:1240px;margin:auto;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:28px;align-items:end}
+.hero h1{font-size:clamp(28px,3.4vw,40px);font-weight:700;letter-spacing:-.01em}
+.hero p{margin:8px 0 0;opacity:.86;max-width:56ch}
+.flow{display:grid;gap:6px}
+.fr{display:grid;grid-template-columns:9.5em minmax(0,1fr) 4.5em;gap:10px;align-items:center;font-size:13px;background:none;border:0;padding:3px 0;text-align:left;color:inherit;border-radius:6px}
+.fr:hover .fb{filter:brightness(1.12)}
+.ft{height:14px;border-radius:99px;background:rgba(255,255,255,.14);overflow:hidden}
+.fb{height:100%;border-radius:99px;background:#fff}
+.fr b{text-align:right;font-variant-numeric:tabular-nums}
+.fr:nth-child(3) .fb{background:#ffd0e6}.fr:nth-child(4) .fb{background:#9ef0c4}.fr:nth-child(5) .fb{background:#5fe3a1}
+
+main{max-width:1240px;margin:auto;padding:22px max(3vw,16px) 110px}
+.view[hidden]{display:none}
+.bar{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.bar h2{font-size:20px}
+.bar .sample{margin-left:auto}
+
+/* board */
+.board{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.lane{background:var(--surf2);border-radius:14px;padding:10px;min-height:180px}
+.lane h3{font-size:14px;font-weight:600;display:flex;gap:8px;align-items:center;padding:4px 4px 10px;color:var(--ink2)}
+.lane h3 span{margin-left:auto;font-weight:500;color:var(--mute)}
+.dot{width:9px;height:9px;border-radius:50%;flex:none}
+.card{background:var(--surf);border:1px solid var(--line);border-radius:12px;padding:13px 14px;margin-bottom:10px;box-shadow:0 1px 2px rgba(16,24,40,.05);transition:transform .2s}
+.card:hover{transform:translateY(-1px)}
+.card h4{margin:0 0 4px;font-size:15px;line-height:1.3}
+.card p{margin:0 0 10px;color:var(--ink2);font-size:13.5px}
+.meta{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.chip{font-size:12.5px;padding:2px 9px;border-radius:99px;background:var(--surf2);color:var(--ink2);border:1px solid var(--line);white-space:nowrap}
+.chip.w{color:var(--write);border-color:color-mix(in srgb,var(--write) 35%,transparent)}
+.chip.ok{color:var(--ok);background:var(--okb);border-color:transparent}
+.chip.bad{color:var(--bad);background:var(--badb);border-color:transparent}
+.chip.warn{color:var(--warn);background:var(--warnb);border-color:transparent}
+.chip.unk,.unkfill{background:repeating-linear-gradient(135deg,var(--surf2) 0 5px,transparent 5px 10px);color:var(--unk);border:1px dashed var(--unk)}
+.btn{min-height:40px;padding:0 14px;border-radius:9px;border:1px solid var(--line);background:var(--surf);font-weight:600}
+.btn.p{background:var(--acc);color:#fff;border-color:transparent}
+.btn.wr{background:var(--write);color:#fff;border-color:transparent}
+.btn:disabled{opacity:.5;cursor:default}
+.prog{height:6px;border-radius:9px;background:var(--surf2);overflow:hidden;margin:6px 0 4px}
+.prog i{display:block;height:100%;background:var(--acc);transition:width .4s}
+.res{font-size:13px;color:var(--ink2)}
+
+/* merchants */
+.search{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.search input{flex:1;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--surf);font-size:16px}
+.fil{display:flex;gap:6px;flex-wrap:wrap}
+.fil button{min-height:40px;padding:0 12px;border-radius:99px;border:1px solid var(--line);background:var(--surf)}
+.fil button[aria-pressed=true]{background:var(--accs);color:var(--acc);border-color:var(--acc)}
+table{width:100%;border-collapse:collapse;background:var(--surf);border-radius:12px;overflow:hidden;border:1px solid var(--line)}
+th,td{text-align:left;padding:11px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--mute);font-weight:500;background:var(--surf2)}
+tbody tr{cursor:pointer}
+tbody tr:hover{background:var(--accs)}
+td small{display:block;color:var(--mute)}
+.mini{display:flex;gap:3px;margin-top:4px}
+.mini i{width:14px;height:6px;border-radius:3px;background:var(--ok)}
+.mini i.f{background:var(--bad)}.mini i.m{background:var(--warn)}.mini i.u{background:repeating-linear-gradient(135deg,var(--unk) 0 2px,transparent 2px 4px)}.mini i.n{background:var(--acc)}.mini i.x{background:var(--line)}
+
+/* drawer */
+.scrim{position:fixed;inset:0;background:rgba(10,12,20,.38);z-index:40}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(640px,100%);background:var(--surf);z-index:41;overflow-y:auto;box-shadow:-8px 0 30px rgba(0,0,0,.18);padding:20px clamp(16px,3vw,28px) 40px;animation:slide .22s ease-out}
+@keyframes slide{from{transform:translateX(30px);opacity:0}}
+.dh{display:flex;gap:10px;align-items:flex-start}
+.dh h2{font-size:22px;overflow-wrap:anywhere}
+.x{margin-left:auto;width:44px;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--surf);font-size:20px;flex:none}
+.verdict{margin:14px 0;padding:14px 16px;border-radius:12px;background:var(--accs);font-size:16.5px;font-weight:500;line-height:1.4}
+.verdict.bad{background:var(--badb)}.verdict.ok{background:var(--okb)}.verdict.unk{background:var(--surf2);border:1px dashed var(--unk)}
+.sec{margin-top:22px}
+.sec h3{font-size:14px;color:var(--mute);font-weight:600;margin-bottom:10px}
+.metro{position:relative;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));padding-top:4px}
+.metro:before{content:"";position:absolute;left:6%;right:6%;top:15px;height:4px;background:var(--line);border-radius:4px}
+.st{position:relative;text-align:center;font-size:11.5px;line-height:1.25;color:var(--ink2);padding:0 2px;background:none;border:0}
+.st b{display:block;width:26px;height:26px;margin:0 auto 6px;border-radius:50%;border:4px solid var(--surf);background:var(--ok);box-shadow:0 0 0 2px var(--ok);position:relative}
+.st.f b{background:var(--bad);box-shadow:0 0 0 2px var(--bad)}
+.st.m b{background:var(--surf);box-shadow:0 0 0 2px var(--warn)}
+.st.u b{background:repeating-linear-gradient(135deg,var(--unk) 0 3px,var(--surf) 3px 6px);box-shadow:0 0 0 2px var(--unk)}
+.st.x b{background:var(--surf);box-shadow:0 0 0 2px var(--line)}
+.st.n b{background:var(--acc);box-shadow:0 0 0 2px var(--acc),0 0 0 8px var(--accs);animation:pulse 1.6s infinite}
+.st.n{color:var(--acc);font-weight:600}
+@keyframes pulse{50%{box-shadow:0 0 0 2px var(--acc),0 0 0 12px transparent}}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12.5px;color:var(--mute);margin-top:12px}
+.rd{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.rd div{padding:10px 12px;border-radius:10px;border:1px solid var(--line);font-size:13px}
+.rd b{display:block;font-size:14px}
+.tl{list-style:none;margin:0;padding:0;border-left:2px solid var(--line);margin-left:6px}
+.tl li{position:relative;padding:0 0 12px 16px;font-size:13.5px}
+.tl li:before{content:"";position:absolute;left:-6px;top:6px;width:10px;height:10px;border-radius:50%;background:var(--surf);border:2px solid var(--acc)}
+.tl time{color:var(--mute);font-size:12.5px;display:block}
+details{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:10px;background:var(--surf)}
+summary{cursor:pointer;font-weight:500;min-height:24px}
+code,pre{font:13px/1.5 ui-monospace,Consolas,monospace}
+pre{background:var(--surf2);padding:10px 12px;border-radius:8px;margin-top:8px;white-space:pre-wrap;overflow-wrap:anywhere}
+.act{position:sticky;bottom:-40px;margin:24px calc(-1*clamp(16px,3vw,28px)) -40px;padding:14px clamp(16px,3vw,28px) 20px;background:var(--surf);border-top:1px solid var(--line);display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.act span{font-size:13px;color:var(--mute);flex:1 1 200px}
+
+/* review sheet */
+.sheet{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(760px,calc(100% - 24px));max-height:calc(100% - 40px);overflow-y:auto;background:var(--surf);z-index:51;border-radius:16px;padding:22px clamp(16px,3vw,26px);box-shadow:0 20px 60px rgba(0,0,0,.3)}
+.sheet h2{font-size:21px;margin-right:50px}
+.sheet .x{position:absolute;right:14px;top:14px}
+.rv{display:grid;gap:8px;margin-top:14px}
+.rr{display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;align-items:start}
+.rr input{width:20px;height:20px;margin-top:2px;accent-color:var(--write)}
+.rr b{overflow-wrap:anywhere}
+.rr small{display:block;color:var(--ink2);font-size:13px}
+.will{margin-top:16px;padding:12px 14px;border-radius:12px;background:var(--surf2)}
+.will h3{font-size:14px;margin-bottom:6px}
+.hold{position:relative;overflow:hidden;min-height:48px;padding:0 22px;border-radius:10px;border:0;background:var(--write);color:#fff;font-weight:600;font-size:15px}
+.hold i{position:absolute;inset:0;background:rgba(255,255,255,.28);transform:scaleX(0);transform-origin:left}
+.hold span{position:relative}
+.sheetact{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:18px}
+.sheetact small{color:var(--mute);flex:1 1 220px}
+
+/* palette */
+.pal{position:fixed;left:50%;top:12vh;transform:translateX(-50%);width:min(620px,calc(100% - 24px));background:var(--surf);border-radius:14px;z-index:61;box-shadow:0 20px 60px rgba(0,0,0,.3);overflow:hidden}
+.pal textarea{width:100%;border:0;border-bottom:1px solid var(--line);padding:16px;font:16px Inter,sans-serif;background:var(--surf);resize:none;height:60px;color:var(--ink)}
+.pal textarea:focus{outline:none}
+.pal ul{list-style:none;margin:0;padding:6px;max-height:50vh;overflow-y:auto}
+.pal li button{width:100%;text-align:left;border:0;background:none;padding:10px 12px;border-radius:8px;min-height:44px;display:flex;gap:10px;align-items:center}
+.pal li button[aria-selected=true],.pal li button:hover{background:var(--accs)}
+.pal li small{margin-left:auto;color:var(--mute)}
+
+/* glossary */
+.g{border-bottom:1px dotted currentColor;cursor:help}
+#tip{position:fixed;z-index:80;max-width:280px;background:var(--ink);color:var(--surf);font-size:13px;padding:8px 10px;border-radius:8px;pointer-events:none}
+
+/* dock */
+.dock{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:30;display:flex;gap:10px;align-items:center;background:var(--ink);color:var(--surf);border-radius:999px;padding:8px 10px 8px 16px;box-shadow:0 10px 30px rgba(0,0,0,.25);max-width:calc(100% - 24px);font-size:13.5px}
+.dock .prog{width:110px;background:rgba(255,255,255,.2);margin:0}
+.dock .prog i{background:#9ef0c4}
+.dock button{white-space:nowrap;flex:none;border:0;background:rgba(255,255,255,.14);color:inherit;border-radius:99px;min-height:34px;padding:0 12px}
+.dock .t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* header extras */
+.pill{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--ink2);padding:0 10px;min-height:32px;border-radius:99px;border:1px solid var(--line)}
+.tbtn{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:99px;border:1px solid var(--line);background:var(--surf)}
+/* tools */
+.tools{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.tool{text-align:left;background:var(--surf);border:1px solid var(--line);border-radius:12px;padding:14px;display:grid;gap:4px;min-height:120px}
+.tool:hover,.tool[aria-pressed=true]{border-color:var(--acc);box-shadow:0 0 0 3px var(--accs)}
+.tool b{font-size:15px}.tool span{font-size:13.5px;color:var(--ink2)}.tool small{color:var(--mute);font-size:12.5px;margin-top:auto}
+.panel{margin-top:16px;background:var(--surf);border:1px solid var(--line);border-radius:14px;padding:18px}
+.panel h3{font-size:18px;margin-bottom:4px}
+.panel textarea{width:100%;min-height:90px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--surf2);font:14px/1.5 ui-monospace,Consolas,monospace;color:var(--ink)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}
+.grid td.c{padding:6px;text-align:center}.grid th.sh{font-size:12px;line-height:1.2;text-align:center;min-width:64px;max-width:84px;vertical-align:bottom;padding:8px 4px}
+.grid td.c i{display:block;width:22px;height:22px;border-radius:6px;margin:auto;background:var(--ok)}
+.grid td.c i.f{background:var(--bad)}.grid td.c i.m{background:var(--warn)}.grid td.c i.u{background:repeating-linear-gradient(135deg,var(--unk) 0 3px,transparent 3px 6px)}.grid td.c i.x{background:var(--line)}
+.waves{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;margin:10px 0}
+.wave{border:1px solid var(--line);border-radius:12px;padding:12px}
+.wave b{display:block}.wave .prog{height:8px}
+/* run panel */
+.opt{display:grid;gap:8px;margin-top:10px}
+.opt label{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--line);border-radius:10px;cursor:pointer}
+.opt input{width:20px;height:20px;margin-top:1px;accent-color:var(--acc);flex:none}
+.opt small{display:block;color:var(--mute)}
+.opt label:has(input:checked){border-color:var(--acc);background:var(--accs)}
+/* report */
+.rep{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:12px 0}
+.rep div{background:var(--surf2);border-radius:12px;padding:12px}
+.rep b{display:block;font-size:28px;line-height:1.1}
+.rep span{font-size:13px;color:var(--mute)}
+@media(max-width:1100px){.pill{display:none}}@media(max-width:860px){header{flex-wrap:wrap}.logo{flex:1}nav{order:3;width:100%}}
+@media(max-width:600px){.lt,.kbtn kbd{display:none}.kbtn{flex:1 1 auto}.dock .prog{display:none}.rep{grid-template-columns:repeat(2,minmax(0,1fr))}.pill{display:none}}
+/* history */
+.hist{display:grid;gap:10px}
+.hi{display:grid;grid-template-columns:5.5em minmax(0,1fr) auto;gap:12px;padding:12px 14px;background:var(--surf);border:1px solid var(--line);border-radius:12px;align-items:center}
+.hi time{color:var(--mute);font-variant-numeric:tabular-nums}
+.empty{padding:28px;text-align:center;color:var(--mute);border:1px dashed var(--line);border-radius:12px}
+.toast{position:fixed;right:16px;top:70px;z-index:90;background:var(--surf);border:1px solid var(--line);border-left:4px solid var(--ok);border-radius:10px;padding:12px 14px;box-shadow:0 10px 30px rgba(0,0,0,.15);max-width:340px;font-size:14px}
+
+@media(max-width:980px){.board{grid-template-columns:repeat(2,minmax(0,1fr))}.hero .in{grid-template-columns:1fr}}
+@media(max-width:600px){.board{grid-template-columns:1fr}.kbtn{min-width:0;flex:1}.metro{grid-template-columns:repeat(4,minmax(0,1fr));row-gap:14px}.metro:before{display:none}.hide-s{display:none}.fr{grid-template-columns:7.5em minmax(0,1fr) 4em}
+table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 12px;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mute)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header>
+  <div class="logo"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><rect width="26" height="26" rx="7" fill="#4f46e5"/><path d="M7 14l4 4 8-9" stroke="#fff" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="lt">Merchant Issue Detection</span></div>
+  <nav aria-label="Main">
+    <a href="#today" data-v="today">Today</a>
+    <a href="#merchants" data-v="merchants">Merchants</a>
+    <a href="#tools" data-v="tools">Tools</a>
+    <a href="#history" data-v="history">History</a>
+  </nav>
+  <button class="kbtn" id="kopen" aria-label="Open command palette">Search or paste adIDs <kbd>Ctrl K</kbd></button>
+  <span class="pill" title="Debug Chrome signed in to MerchantPortal"><i class="dot" style="background:var(--ok)"></i>MerchantPortal</span>
+  <button class="btn p" id="runbtn">Run a pull</button>
+  <button class="tbtn" id="theme" aria-label="Switch light or dark"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 13.2A9 9 0 1 1 10.8 3a7 7 0 0 0 10.2 10.2z" fill="currentColor"/></svg></button>
+</header>
+
+<section class="hero" aria-label="Fleet today">
+  <div class="in">
+    <div>
+      <h1 id="headline">23 fixes are waiting for your review</h1>
+      <p>From this morning's MCP pull. Each card says what is wrong in plain words and what will happen if you approve it. Nothing is sent until you hold to confirm.</p>
+    </div>
+    <div class="flow" id="flow" aria-label="Where the fleet stands"></div>
+  </div>
+</section>
+
+<main>
+  <section class="view" id="v-today">
+    <div class="bar"><h2>Today's work</h2><span class="sample">Prototype · sample merchants and numbers</span></div>
+    <div class="board" id="board"></div>
+  </section>
+
+  <section class="view" id="v-merchants" hidden>
+    <div class="bar"><h2>Merchants</h2><span class="sample">Prototype · sample merchants</span></div>
+    <div class="search">
+      <input id="q" type="search" placeholder="Search store, adID or problem" aria-label="Search merchants">
+      <div class="fil" id="fil"></div>
+    </div>
+    <div class="scroll"><table class="stack"><thead><tr><th>Merchant</th><th>State</th><th>What is wrong</th><th>Next move</th></tr></thead><tbody id="rows"></tbody></table></div>
+  </section>
+
+  <section class="view" id="v-tools" hidden>
+    <div class="bar"><h2>Tools</h2><span class="sample">Everything from the classic tabs, one click away</span></div>
+    <div class="tools" id="tools"></div>
+    <div id="tpanel"></div>
+  </section>
+
+  <section class="view" id="v-history" hidden>
+    <div class="panel" style="margin:0 0 18px">
+      <div class="bar" style="margin:0"><h3>Daily report</h3><span class="sample">Same numbers as the board · no adIDs</span></div>
+      <div class="rep" id="rep"></div>
+      <div class="row"><button class="btn p" id="teams">Copy for Teams</button><button class="btn" data-note="Saves a 1000px PNG of this report in the real hub.">Save as image</button><button class="btn" data-note="Downloads the full workbook (20 sheets) in the real hub.">Download workbook</button><span class="sample" id="teamsok"></span></div>
+    </div>
+    <div class="bar"><h2>What was sent today</h2><span class="sample">Prototype · sample log</span></div>
+    <div class="hist" id="hist"></div>
+  </section>
+</main>
+
+<div class="dock" id="dock" role="status" aria-live="polite"></div>
+<div id="tip" hidden></div>
+<div id="layer"></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+const GL={
+ 'P1':'Priority band 1 — Shipped or Flighting. Live merchants with an SLA running; worked first.',
+ 'P2':'Priority band 2 — Merchant Testing.',
+ 'P3':'Priority band 3 — Processing.',
+ 'MCP':'Merchants on the MCP experience (the smaller, closely watched fleet).',
+ 'UNKNOWN':'We could not read this. It is never treated as fine or as broken — re-read it.',
+ 'VectorIndex':'The product search index. Rebuilds are capped at 50 a day, each approved one by one.',
+ 'ATS override':'A person cleared this merchant\'s safety verdict by hand in the portal.',
+ 'one-shot':'A step is retriggered at most once, ever. If it is still missing after that, a person decides.',
+ 'Store Unavailable':'Portal state for stores that are down. Only a real browser check can put a merchant here.',
+ 'by design':'Expected, not a problem — e.g. enrichment does not start until a merchant is Live.'
+};
+const g=t=>`<span class="g" tabindex="0" data-g="${esc(t)}">${esc(t)}</span>`;
+
+const STEPS=['Advertiser config','Product ingestion','Collection ingestion','VectorIndex product index','VectorIndex collection index','Webhooks','Metadata update','Enrichment'];
+
+const M=[
+ {id:'sample-store.example',name:'Glowleaf Skincare',state:'Shipped',band:'P1',plat:'Shopify',st:['o','o','n','x','x','x','x','x'],
+  v:'Collection ingestion has never run. Everything before it is done, so it is safe to start it now.',vk:'',next:'Retrigger collection ingestion',card:'walk',
+  rd:{Safety:'ok',Enrichment:'warn',BrandVoice:'ok',ClientConfig:'ok',Webhooks:'ok'},
+  ev:'Onboarding tab: CollectionIngestion — no status, never triggered (ledger and Discussion checked).',
+  tl:[['Dec 12 07:41','MCP pull read this merchant'],['Dec 11 16:02','Product ingestion succeeded (1,284 products)'],['Dec 09 10:15','Status changed Processing → Shipped']]},
+ {id:'harbor-and-pine.com',name:'Harbor & Pine',state:'Merchant Testing',band:'P2',plat:'WooCommerce',st:['o','f','o','o','o','o','o','o'],
+  v:'The store\'s hosting account is suspended. This is on the merchant\'s side; there is nothing for us to retrigger.',vk:'bad',next:'Move to Blocked on Merchant',card:'bom',
+  rd:{Safety:'ok',Enrichment:'unk',BrandVoice:'ok',ClientConfig:'ok',Webhooks:'unk'},
+  ev:'Product ingestion: "WooCommerce API returned 503 — Account Suspended. This account has been suspended."',
+  tl:[['Dec 12 07:42','Browser check: page shows a hosting suspension notice'],['Dec 10 22:10','Product ingestion failed (503)']]},
+ {id:'sample-store.example',name:'Velvet Tide Swim',state:'Flighting',band:'P1',plat:'Shopify',st:['o','o','o','o','o','o','o','o'],
+  v:'Brand Voice was never turned on. One retrigger will fix it; it will not be sent twice.',vk:'',next:'Retrigger Brand Voice',card:'bv',
+  rd:{Safety:'ok',Enrichment:'ok',BrandVoice:'bad',ClientConfig:'ok',Webhooks:'ok'},
+  ev:'Readiness tab: BrandVoice = Not enabled · brandVoiceConfig step never triggered.',
+  tl:[['Dec 12 07:41','Readiness read: Brand Voice off'],['Dec 08 09:30','Status changed Shipped → Flighting']]},
+ {id:'sample-store.example',name:'Northbound Outfitters',state:'Processing',band:'P3',plat:'Shopify',st:['o','o','o','f','o','o','o','o'],
+  v:'The product search index failed to build. A rebuild is allowed — it counts toward today\'s VectorIndex cap.',vk:'bad',next:'Rebuild VectorIndex index',card:'milvus',
+  rd:{Safety:'ok',Enrichment:'warn',BrandVoice:'ok',ClientConfig:'ok',Webhooks:'ok'},
+  ev:'MilvusProductIndexCreation: "Index build timed out after 1800s (collection size 48,211)".',
+  tl:[['Dec 12 07:43','VectorIndex product index: Failed'],['Dec 11 18:20','Product ingestion succeeded']]},
+ {id:'sample-store.example',name:'Lumen Candle Co.',state:'Shipped',band:'P1',plat:'Shopify',st:['o','o','o','o','o','o','o','f'],
+  v:'Enrichment Stage 2 failed on a Live merchant. The tools cannot fix this — it goes to the Enrichment owner.',vk:'bad',next:'Record escalation',card:'esc',
+  rd:{Safety:'ok',Enrichment:'bad',BrandVoice:'ok',ClientConfig:'ok',Webhooks:'ok'},
+  ev:'Enrichment tab: Stage 2 Failed · failedCount 3 · lastFailedAt Dec 11 23:05.',
+  tl:[['Dec 11 23:05','Enrichment Stage 2 failed (3rd time)'],['Dec 05 12:00','Rollout applied 100%']]},
+ {id:'saltmarsh-ceramics.com',name:'Saltmarsh Ceramics',state:'Processing',band:'P3',plat:'WooCommerce',st:['u','u','u','u','u','u','u','u'],
+  v:'The portal did not answer for this merchant. We do not know if anything is wrong — re-read it.',vk:'unk',next:'Re-read',card:'unk',
+  rd:{Safety:'unk',Enrichment:'unk',BrandVoice:'unk',ClientConfig:'unk',Webhooks:'unk'},
+  ev:'Onboarding summary: HTTP 504 after 3 retries.',
+  tl:[['Dec 12 07:44','Read failed (504)']]},
+ {id:'sample-store.example',name:'Fernway Coffee',state:'Shipped',band:'P1',plat:'Shopify',st:['o','o','o','o','o','o','o','o'],
+  v:'All green. Onboarding complete and every readiness signal is on.',vk:'ok',next:'Nothing to do',card:'',
+  rd:{Safety:'ok',Enrichment:'ok',BrandVoice:'ok',ClientConfig:'ok',Webhooks:'ok'},
+  ev:'Readiness all green · Onboarding completed successfully.',
+  tl:[['Dec 12 07:41','DONE check passed']]},
+ {id:'sample-store.example',name:'Kiln & Crate',state:'Merchant Testing',band:'P2',plat:'Shopify',st:['o','o','o','o','o','n','x','x'],
+  v:'3 webhook topics are missing. Registering them is safe; the store answered normally.',vk:'',next:'Register webhooks',card:'walk',
+  rd:{Safety:'ok',Enrichment:'warn',BrandVoice:'ok',ClientConfig:'ok',Webhooks:'bad'},
+  ev:'Webhooks API: missing products/delete, collections/update, app/uninstalled.',
+  tl:[['Dec 12 07:42','Webhook check: 3 of 14 missing']]},
+ {id:'sample-store.example',name:'Ridgeline Bikes',state:'Bug Fixing',band:'P5',plat:'Shopify',st:['o','o','o','o','o','o','o','o'],
+  v:'The storefront test failed after the last fix, while every readiness signal is green. Re-run the test.',vk:'',next:'Re-run test',card:'',
+  rd:{Safety:'ok',Enrichment:'ok',BrandVoice:'ok',ClientConfig:'ok',Webhooks:'ok'},
+  ev:'Test TC3 failed Dec 11 14:20 — "Product cards did not render within 15s".',
+  tl:[['Dec 11 14:20','Portal test failed (TC3)'],['Dec 10 09:00','Moved to Bug Fixing by automation']]},
+ {id:'sample-store.example',name:'Oakhollow Toys',state:'Shipped',band:'P1',plat:'Shopify',st:['o','o','o','o','o','o','o','o'],
+  v:'The browser could not open the store: the domain no longer resolves. Move it to Store Unavailable.',vk:'bad',next:'Move to Store Unavailable',card:'down',
+  rd:{Safety:'ok',Enrichment:'unk',BrandVoice:'ok',ClientConfig:'ok',Webhooks:'bad'},
+  ev:'Webhook check: "No such host is known." · Browser: DNS_PROBE_FINISHED_NXDOMAIN.',
+  tl:[['Dec 12 07:45','Browser check: INACCESSIBLE'],['Dec 12 07:42','14 of 14 webhook topics missing']]}
+];
+
+const CARDS=[
+ {id:'down',lane:'review',n:12,t:'12 storefronts are confirmed down',p:'A real browser opened each store and it did not load. Moving them stops everyone retrying a dead shop.',chips:[['w','Status change'],['','P1 · P2']],a:'Move to Store Unavailable',req:'POST /portal-api/brands/bulk-status-change\n{ "status": "Store Unavailable", "reason": "Browser confirmed down 2026-12-12", "adIds": [12 ids] }'},
+ {id:'bv',lane:'review',n:8,t:'8 Live merchants are missing Brand Voice',p:'Brand Voice was never turned on. One retrigger each.',chips:[['w','Retrigger'],['','one-shot']],a:'Retrigger Brand Voice',req:'POST /portal-api/brands/retrigger-brandvoice  × 8 (one merchant at a time, re-read first)'},
+ {id:'walk',lane:'review',n:5,t:'5 merchants can take their next onboarding step',p:'Each has one safe next step — the step before it is done and it has never been tried.',chips:[['w','Retrigger'],['','one-shot']],a:'Retrigger next steps',req:'POST /portal-api/tools/retrigger-step  { stepKey: <next step> }  × 5'},
+ {id:'milvus',lane:'review',n:3,t:'3 search indexes need a rebuild',p:'Index builds failed. Each rebuild is approved on its own.',chips:[['w','Retrigger'],['warn','VectorIndex cap 3 of 20 used']],a:'Rebuild indexes',req:'POST /portal-api/tools/retrigger-step  { stepKey: "MilvusProductIndexCreation" }  × 3'},
+ {id:'bom',lane:'review',n:2,t:'2 merchants are blocked on their own side',p:'Hosting suspended or the shop was closed. Park them until the merchant fixes it.',chips:[['w','Status change'],['','determined cause']],a:'Move to Blocked on Merchant',req:'POST /portal-api/brands/bulk-status-change\n{ "status": "Blocked on Merchant", "adIds": [2 ids] }'},
+ {id:'rfm',lane:'review',n:4,t:'4 merchants are ready for the off-waitlist email',p:'Preview first; send only what previewed OK in the last hour.',chips:[['w','Email'],['','Analytics']],a:'Preview, then send',req:'Analytics /admin/ba/offwaitlist — one adID at a time'},
+ {id:'esc',lane:'person',n:6,t:'6 problems the tools cannot fix',p:'Enrichment Stage 2 failed on Live merchants → Enrichment owner. Recording sends no email.',chips:[['bad','Escalate'],['','Enrichment']],a:'Record escalation',req:'Writes tools/data/escalations.json — nothing is sent to the portal'},
+ {id:'unk',lane:'person',n:9,t:'9 merchants could not be read',p:'The portal did not answer. Not clean, not broken — UNKNOWN until re-read.',chips:[['unk','UNKNOWN']],a:'Re-read now',req:'GET /portal-api/brands/onboarding-summary × 9 (read only)'},
+ {id:'done1',lane:'done',n:7,t:'7 webhooks registered',p:'Re-checked 3 minutes after sending.',chips:[['ok','7 cleared']],res:'7 cleared · 0 still missing'}
+];
+
+let cards=CARDS.map(c=>({...c}));
+let log=[{t:'08:12',what:'Registered webhooks',n:7,r:'7 cleared'}];
+let filter='All',query='';
+
+/* flow */
+const FLOW=[['Pulled today',3412],['In scope',2640],['Has an issue',1096],['Waiting for review',34],['Done today',7]];
+function drawFlow(){
+  const max=FLOW[0][1];
+  $('#flow').innerHTML=FLOW.map(([k,v],i)=>`<button class="fr" data-f="${i}"><span>${k}</span><span class="ft"><span class="fb" style="width:${Math.max(1.5,v/max*100)}%;display:block"></span></span><b>${v.toLocaleString()}</b></button>`).join('');
+}
+
+/* board */
+const LANES=[['review','Needs your review','var(--write)'],['run','Sending & re-checking','var(--acc)'],['done','Done today','var(--ok)'],['person','Needs a person','var(--unk)']];
+function chip([k,t]){return `<span class="chip ${k}">${GL[t]?g(t):esc(t)}</span>`}
+function drawBoard(){
+  $('#board').innerHTML=LANES.map(([k,label,col])=>{
+    const cs=cards.filter(c=>c.lane===k);
+    return `<div class="lane"><h3><i class="dot" style="background:${col}"></i>${label}<span>${cs.reduce((a,c)=>a+c.n,0)}</span></h3>${
+      cs.map(c=>`<article class="card" data-c="${c.id}"><h4>${esc(c.t)}</h4><p>${esc(c.p)}</p><div class="meta">${c.chips.map(chip).join('')}</div>${
+        k==='run'?`<div class="prog"><i style="width:${c.pct||0}%"></i></div><div class="res">${esc(c.status||'')}</div>`:
+        k==='done'?`<div class="res">${esc(c.res||'')}</div>`:
+        `<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ${k==='review'?'wr':''}" data-open="${c.id}">${esc(c.a)}</button><button class="btn" data-list="${c.id}">Who?</button></div>`
+      }</article>`).join('')||'<div class="empty">Nothing here</div>'}</div>`;
+  }).join('');
+  const waiting=cards.filter(c=>c.lane==='review').reduce((a,c)=>a+c.n,0);
+  FLOW[3][1]=waiting;drawFlow();
+  $('#headline').textContent=waiting?`${waiting} fixes are waiting for your review`:'Everything you can fix today is sent';
+}
+
+/* merchants */
+const FILTERS=['All','Needs action','Blocked','UNKNOWN','Done'];
+const fit=m=>filter==='All'||(filter==='Needs action'&&m.card&&!['unk','esc'].includes(m.card))||(filter==='Blocked'&&m.vk==='bad')||(filter==='UNKNOWN'&&m.vk==='unk')||(filter==='Done'&&m.vk==='ok');
+function drawRows(){
+  $('#fil').innerHTML=FILTERS.map(f=>`<button aria-pressed="${f===filter}" data-fil="${f}">${f}</button>`).join('');
+  const q=query.toLowerCase();
+  const list=M.filter(m=>fit(m)&&(!q||(m.name+m.id+m.v+m.state).toLowerCase().includes(q)));
+  $('#rows').innerHTML=list.map(m=>`<tr data-m="${esc(m.id)}" tabindex="0"><td><b>${esc(m.name)}</b><small>${esc(m.id)}</small><div class="mini">${m.st.map(s=>`<i class="${s==='o'?'':s}"></i>`).join('')}</div></td><td>${esc(m.state)}<small>${g(m.band)} · ${esc(m.plat)}</small></td><td>${esc(m.v)}</td><td><span class="chip ${m.vk==='unk'?'unk':m.vk==='ok'?'ok':m.card?'w':''}">${esc(m.next)}</span></td></tr>`).join('')||`<tr><td colspan="4"><div class="empty">No merchant matches “${esc(query)}”.</div></td></tr>`;
+}
+
+/* drawer */
+const RDN={Safety:'Safety check',Enrichment:'Enrichment',BrandVoice:'Brand Voice',ClientConfig:'Client config',Webhooks:'Webhooks'};
+const RDV={ok:['ok','On'],bad:['bad','Off / failed'],warn:['warn','Not started — by design'],unk:['unk','UNKNOWN']};
+const STN={o:'Done',f:'Failed',m:'Missing',u:'UNKNOWN',n:'Next',x:'Not reached'};
+function openDrawer(id){
+  const m=M.find(x=>x.id===id); if(!m)return;
+  const ready=!!m.card&&!['unk','esc'].includes(m.card)&&cards.some(c=>c.id===m.card&&c.lane==='review');
+  layer(`<div class="scrim" data-close></div><aside class="drawer" role="dialog" aria-modal="true" aria-label="${esc(m.name)}">
+   <div class="dh"><div><h2>${esc(m.name)}</h2><div class="sample">${esc(m.id)} · ${esc(m.plat)} · ${esc(m.state)} (${g(m.band)})</div></div><button class="x" data-close aria-label="Close">×</button></div>
+   <div class="verdict ${m.vk}">${esc(m.v)}</div>
+   <div class="sec"><h3>Onboarding line</h3><div class="metro">${STEPS.map((s,i)=>`<div class="st ${m.st[i]==='o'?'':m.st[i]}" title="${esc(s)}: ${STN[m.st[i]]}"><b></b>${esc(s)}</div>`).join('')}</div>
+   <div class="legend"><span style="color:var(--ok)">● Done</span><span style="color:var(--bad)">● Failed</span><span style="color:var(--acc)">● Next safe step</span><span>○ Not reached</span><span>◌ ${g('UNKNOWN')}</span></div></div>
+   <div class="sec"><h3>Readiness</h3><div class="rd">${Object.entries(m.rd).map(([k,v])=>`<div class="${v==='unk'?'unkfill':''}"><b>${RDN[k]}</b><span class="chip ${RDV[v][0]}">${v==='warn'?g('by design'):esc(RDV[v][1])}</span></div>`).join('')}</div></div>
+   <div class="sec"><h3>What happened</h3><ul class="tl">${m.tl.map(([d,t])=>`<li><time>${esc(d)}</time>${esc(t)}</li>`).join('')}</ul>
+   <details><summary>Why we think so — portal's own words</summary><pre>${esc(m.ev)}</pre></details></div>
+   <div class="act"><span>${ready?'Opens the review screen with this merchant ticked.':m.card==='unk'?'Read only — nothing is sent.':m.vk==='ok'?'No action needed.':'Already handled or needs a person.'}</span>
+   ${m.vk==='ok'?'':`<button class="btn ${ready?'wr':m.card==='unk'?'p':''}" data-open="${ready||m.card==='unk'?m.card:''}" ${ready||m.card==='unk'?'':'disabled'}>${esc(m.next)}</button>`}</div>
+  </aside>`);
+  $('.drawer .x').focus();
+}
+
+/* review sheet */
+function membersOf(id){const ms=M.filter(m=>m.card===id);const c=cards.find(x=>x.id===id);const extra=Math.max(0,(c?.n||0)-ms.length);return {ms,extra}}
+function openReview(id){
+  const c=cards.find(x=>x.id===id); if(!c)return;
+  const {ms,extra}=membersOf(id);
+  layer(`<div class="scrim" data-close></div><div class="sheet" role="dialog" aria-modal="true" aria-label="Review">
+   <button class="x" data-close aria-label="Close">×</button>
+   <h2>${esc(c.a)} — ${c.n} merchant${c.n>1?'s':''}</h2>
+   <p style="color:var(--ink2);margin:8px 0 0">${esc(c.p)}</p>
+   <div class="rv">${ms.map(m=>`<label class="rr"><input type="checkbox" checked data-pick><span><b>${esc(m.name)}</b> <span class="sample">${esc(m.state)}</span><small>${esc(m.v)}</small><details><summary>Evidence</summary><pre>${esc(m.ev)}</pre></details></span></label>`).join('')}
+   ${extra?`<div class="sample" style="padding:4px 2px">+ ${extra} more merchants with the same problem</div>`:''}</div>
+   <div class="will"><h3>What will happen</h3><div class="res">Each merchant is <b>re-read just before sending</b>. If its state changed since this morning it is skipped, never forced. We re-check ${id==='rfm'?'right after':'3 minutes after'} sending and move the card to Done.</div><pre>${esc(c.req)}</pre></div>
+   <div class="sheetact"><small id="cnt">${c.n} selected</small><button class="btn" data-close>Not now</button>
+   ${['esc','unk'].includes(id)?`<button class="btn p" id="go">${esc(c.a)}</button>`:`<button class="hold" id="hold"><i></i><span>Hold to ${esc(c.a.toLowerCase())}</span></button>`}</div></div>`);
+  const sheet=$('.sheet');
+  sheet.addEventListener('change',()=>{const k=sheet.querySelectorAll('[data-pick]:checked').length+extra;$('#cnt').textContent=`${k} selected`;c.pick=k});
+  c.pick=c.n;
+  const go=$('#go'); if(go)go.onclick=()=>{closeLayer();run(c)};
+  const h=$('#hold'); if(h)hold(h,()=>{closeLayer();run(c)});
+  sheet.querySelector('.x').focus();
+}
+function hold(btn,done){
+  const bar=btn.querySelector('i');let t0=0,raf=0;
+  const reduce=matchMedia('(prefers-reduced-motion:reduce)').matches,ms=reduce?400:1100;
+  const step=ts=>{if(!t0)t0=ts;const p=Math.min(1,(ts-t0)/ms);bar.style.transform=`scaleX(${p})`;if(p<1)raf=requestAnimationFrame(step);else{stop();done()}};
+  const start=e=>{if(e.type==='keydown'&&(e.repeat||!['Enter',' '].includes(e.key)))return;e.preventDefault();t0=0;raf=requestAnimationFrame(step)};
+  const stop=()=>{cancelAnimationFrame(raf);bar.style.transform='scaleX(0)'};
+  btn.addEventListener('pointerdown',start);btn.addEventListener('keydown',start);
+  ['pointerup','pointerleave','keyup','blur'].forEach(e=>btn.addEventListener(e,stop));
+}
+
+/* run simulation */
+function run(c){
+  const n=c.pick||c.n;
+  if(c.id==='unk'){c.lane='run';c.pct=0;c.status='Re-reading…';drawBoard();dock(`Re-reading ${n} merchants`,0);
+    tick(c,4,()=>{c.lane='done';c.res=`${n-2} read OK · 2 still UNKNOWN`;c.chips=[['ok',`${n-2} read`],['unk','UNKNOWN']];logIt('Re-read merchants',n,c.res)});return}
+  if(c.id==='esc'){c.lane='done';c.res=`${n} recorded · owner: Enrichment`;c.chips=[['ok','Recorded']];logIt('Recorded escalations',n,c.res);drawBoard();toast(`${n} escalations recorded. Nothing was emailed.`);return}
+  c.lane='run';c.pct=0;c.status=`Sending 0 of ${n}…`;drawBoard();
+  let i=0;const s=setInterval(()=>{i++;c.pct=Math.round(i/n*55);c.status=`Sending ${i} of ${n}…`;dock(`${c.a}: ${i} of ${n} sent`,c.pct);drawBoard();
+    if(i>=n){clearInterval(s);c.status='Sent. Re-checking in 0:06';let r=6;const w=setInterval(()=>{r--;c.pct=55+Math.round((6-r)/6*45);c.status=r>0?`Sent. Re-checking in 0:0${r}`:'Re-checking…';dock(`${c.a}: re-check in ${r}s`,c.pct);drawBoard();
+      if(r<=0){clearInterval(w);const miss=n>3?1:0;c.lane='done';c.res=`${n-miss} cleared${miss?` · ${miss} skipped — state changed before sending`:''}`;c.chips=[['ok',`${n-miss} cleared`]].concat(miss?[['warn','1 skipped']]:[]);
+        M.filter(m=>m.card===c.id).forEach(m=>{m.vk='ok';m.v='Fixed today — re-check passed.';m.next='Nothing to do';m.card='';m.st=m.st.map(x=>x==='u'?x:'o');Object.keys(m.rd).forEach(k=>{if(m.rd[k]==='bad')m.rd[k]='ok'})});
+        logIt(c.a,n,c.res);FLOW[4][1]+=n-miss;drawBoard();drawRows();toast(`${c.a}: ${c.res}`)}},1000)}},350);
+}
+function tick(c,sec,end){let r=0;const w=setInterval(()=>{r++;c.pct=Math.round(r/sec*100);dock(`Re-reading: ${c.pct}%`,c.pct);drawBoard();if(r>=sec){clearInterval(w);end();drawBoard();toast(`Re-read done: ${c.res}`)}},800)}
+function logIt(what,n,r){const d=new Date();log.unshift({t:`${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`,what,n,r});drawHist();dock('All quiet — MCP pull finished 07:45',100)}
+function drawHist(){$('#hist').innerHTML=log.map(l=>`<div class="hi"><time>${esc(l.t)}</time><div><b>${esc(l.what)}</b><div class="res">${esc(l.r)}</div></div><span class="chip">${l.n} merchants</span></div>`).join('')}
+
+/* dock, toast, layer */
+function dock(t,p){$('#dock').innerHTML=`<span class="t">${esc(t)}</span><span class="prog"><i style="width:${p}%"></i></span><button id="dk">Ctrl K</button>`}
+function toast(t){const el=document.createElement('div');el.className='toast';el.setAttribute('role','status');el.textContent=t;document.body.append(el);setTimeout(()=>el.remove(),4200)}
+let lastFocus=null;
+function layer(html){lastFocus=document.activeElement;$('#layer').innerHTML=html}
+function closeLayer(){$('#layer').innerHTML='';lastFocus?.focus?.()}
+
+/* palette */
+function openPal(){
+  layer(`<div class="scrim" data-close></div><div class="pal" role="dialog" aria-modal="true" aria-label="Command palette"><textarea id="pq" placeholder="Type a store, an action — or paste a list of adIDs" aria-label="Command"></textarea><ul id="pl" role="listbox"></ul></div>`);
+  const ta=$('#pq');ta.focus();let sel=0,items=[];
+  const render=()=>{const v=ta.value.trim();const ids=v.split(/[\s,;]+/).filter(x=>/\./.test(x));
+    items=[];
+    if(ids.length>1)items.push({l:`Check ${ids.length} pasted merchants`,s:'read only',f:()=>{tool='bulk';go('tools');drawTools();$('#bulkin').value=ids.join('\n');bulkRun()}});
+    M.filter(m=>v&&(m.name+m.id).toLowerCase().includes(v.toLowerCase())).slice(0,5).forEach(m=>items.push({l:m.name,s:m.state,f:()=>{go('merchants');openDrawer(m.id)}}));
+    cards.filter(c=>c.lane==='review'&&(!v||(c.a+c.t).toLowerCase().includes(v.toLowerCase()))).forEach(c=>items.push({l:`${c.a} (${c.n})`,s:'review',f:()=>openReview(c.id)}));
+    [['Today','today'],['Merchants','merchants'],['Tools','tools'],['Daily report and history','history'],...TOOLS.map(t=>[t.t,'tools:'+t.id])].filter(([l])=>!v||l.toLowerCase().includes(v.toLowerCase())).forEach(([l,k])=>items.push({l:`Go to ${l}`,s:'view',f:()=>{if(k.startsWith('tools:')){tool=k.slice(6);go('tools');drawTools()}else go(k)}}));
+    sel=Math.min(sel,Math.max(0,items.length-1));
+    $('#pl').innerHTML=items.map((it,i)=>`<li><button role="option" aria-selected="${i===sel}" data-i="${i}">${esc(it.l)}<small>${esc(it.s)}</small></button></li>`).join('')||'<li class="empty">No match</li>'};
+  const pick=i=>{const it=items[i];if(!it)return;closeLayer();it.f()};
+  ta.addEventListener('input',()=>{sel=0;render()});
+  ta.addEventListener('keydown',e=>{if(e.key==='ArrowDown'){sel=Math.min(items.length-1,sel+1);render();e.preventDefault()}else if(e.key==='ArrowUp'){sel=Math.max(0,sel-1);render();e.preventDefault()}else if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();pick(sel)}});
+  $('#pl').addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(b)pick(+b.dataset.i)});
+  render();
+}
+
+/* tools */
+const BULK='sample-store.example\nharbor-and-pine.com\sample-store.example\nsaltmarsh-ceramics.com\sample-store.example';
+const TOOLS=[
+ {id:'bulk',t:'Check a list of merchants',d:'Paste adIDs, domains or Analytics IDs. Get state, JS, and every onboarding step as a grid.',was:'Status & JS · Step Matrix'},
+ {id:'hooks',t:'Webhooks for a list',d:'Check a pasted list, register only the missing topics, then re-check.',was:'Merchant Fixer › Webhooks'},
+ {id:'audit',t:'Audit a segment',d:'Pick a population and see what the guardrail would fire and what it holds.',was:'Merchant Fixer'},
+ {id:'mail',t:'Merchant emails',d:'Final, Script and Script · MCP Shipped emails in waves of 250, with a sent ledger.',was:'Email Tools'},
+ {id:'rfm',t:'Off-waitlist email',d:'Ready for Merchant → Analytics, one merchant at a time, preview first.',was:'Ready for Merchant'},
+ {id:'pre',t:'Pre-onboarding check',d:'Upload the list, then submit the job — two approvals. Results per merchant.',was:'Fix Queue ③'},
+ {id:'cov',t:'Coverage',d:'Is every issue in the export in a lane? Lists the ones that are not.',was:'Fix Queue ⑦ · Overview'},
+ {id:'test',t:'Storefront testing',d:'Screenshot, Test Runner (TC1–TC6, S1–S6) and Accessibility scans.',was:'Testing Tools'}
+];
+const TP={
+ hooks:{ctl:['Check','Register missing','Copy missing','Export'],res:'3 merchants checked · 1 missing 3 topics · 1 store looks gone (402 Unavailable Shop) — not registered, browser check offered'},
+ audit:{sel:['MCP — all states','Processing · MCP','Processing · BA','Merchant Testing · MCP','Merchant Testing · BA','Waitlisted','Bug Fixing · MCP','Pending Analysis'],ctl:['Run audit (dry run)','Export'],res:'1,273 merchants · 41 steps the guardrail would fire · 112 held, each with its reason'},
+ rfm:{ctl:['Load live list','Preview','Send previewed','Export results'],res:'4 in Ready for Merchant · 4 previewed OK · 0 sent · 1 held: Analytics project still waitlisted'},
+ pre:{ctl:['Upload list (approval 1)','Submit job (approval 2)','Refresh results','Download .txt'],res:'2 uploaded · job submitted 08:05 · 1 analysed, 1 pending — never read as passed'},
+ cov:{ctl:['Check coverage','Export'],res:'1,096 with an issue · 1,051 in a lane · 39 by design · 6 not routed (listed with evidence)'},
+ test:{sub:['Screenshot','Test Runner','Accessibility'],ctl:['Add adIDs','Run','Stop','Export','Report'],res:'Pick merchants, pick TCs (All · Sanity · Shopping) and browsers (Chrome · Firefox · Mobile)'}
+};
+let tool='bulk';
+function drawTools(){
+  $('#tools').innerHTML=TOOLS.map(t=>`<button class="tool" aria-pressed="${t.id===tool}" data-tool="${t.id}"><b>${esc(t.t)}</b><span>${esc(t.d)}</span><small>Was: ${esc(t.was)}</small></button>`).join('');
+  const t=TOOLS.find(x=>x.id===tool);let body='';
+  if(tool==='bulk')body=`<textarea id="bulkin" aria-label="Merchants to check">${esc(BULK)}</textarea><div class="row"><button class="btn p" id="bulkgo">Check</button><button class="btn" data-note="Exports the grid as Excel in the real hub.">Export</button><button class="btn" data-note="Copies the adIDs in the real hub.">Copy adIDs</button><span class="sample">Read only — nothing is sent</span></div><div id="bulkres"></div>`;
+  else if(tool==='mail')body=`<div class="waves">${[['Final email','Merchant Testing',1240,750],['Script email','Blocked on Merchant · JS off',212,212],['Script · MCP Shipped','Shipped · JS off',38,0],['Final follow-up','Criteria not defined yet',0,0]].map(([a,b,n,d])=>`<div class="wave"><b>${a}</b><span class="sample">${b}</span><div class="prog"><i style="width:${n?d/n*100:0}%"></i></div><span class="res">${n?`${d} of ${n} sent`:'Coming soon'}</span></div>`).join('')}</div><div class="row"><button class="btn p" data-note="Opens the next 250 in Analytics in the real hub; Send is always pressed by you.">Open next 250</button><button class="btn" data-note="Marks the wave as sent in the ledger.">Mark sent</button><button class="btn" data-note="Reverts the last wave in the ledger.">Undo last</button><button class="btn" data-note="Backfill, release rejected, export.">Ledger tools</button></div>`;
+  else{const c=TP[tool];body=`${c.sub?`<div class="fil" style="margin:8px 0">${c.sub.map((x,i)=>`<button aria-pressed="${i===1}">${x}</button>`).join('')}</div>`:''}${c.sel?`<div class="fil" style="margin:8px 0">${c.sel.map((x,i)=>`<button aria-pressed="${i===0}">${x}</button>`).join('')}</div>`:''}${['hooks','pre','test'].includes(tool)?`<textarea aria-label="Merchants">${esc(BULK.split('\n').slice(0,3).join('\n'))}</textarea>`:''}<div class="row">${c.ctl.map((x,i)=>`<button class="btn ${i===0?'p':''}" data-note="${esc(x)} — works as today; only the screen moves.">${esc(x)}</button>`).join('')}</div><div class="res" style="padding:10px 12px;background:var(--surf2);border-radius:10px">Sample result: ${esc(c.res)}</div>`}
+  $('#tpanel').innerHTML=`<div class="panel"><h3>${esc(t.t)}</h3><div class="sample">${esc(t.d)} Same rules and same routes as the classic “${esc(t.was)}”.</div>${body}</div>`;
+}
+function bulkRun(){
+  const ids=$('#bulkin').value.split(/[\s,;]+/).filter(Boolean);
+  const rows=ids.map(id=>{const m=M.find(x=>x.id===id);return m?`<tr><td><b>${esc(m.name)}</b><small>${esc(m.state)} · JS ${m.vk==='unk'?'UNKNOWN':'on'}</small></td>${m.st.map(s=>`<td class="c"><i class="${s==='o'?'':s==='n'?'m':s}" title="${STN[s]}"></i></td>`).join('')}</tr>`:`<tr><td><b>${esc(id)}</b><small>Not found in MerchantPortal</small></td>${STEPS.map(()=>`<td class="c"><i class="u"></i></td>`).join('')}</tr>`}).join('');
+  $('#bulkres').innerHTML=`<div class="scroll"><table class="grid"><thead><tr><th>Merchant</th>${STEPS.map(s=>`<th class="sh">${esc(s)}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div><div class="legend"><span style="color:var(--ok)">■ Done</span><span style="color:var(--bad)">■ Failed</span><span style="color:var(--warn)">■ Missing</span><span>▨ UNKNOWN</span><span>□ Not reached</span></div>`;
+}
+
+/* run a pull */
+const DS=[['mcp','MCP only','about 3,400 merchants · writes the daily roster'],['proc','All Processing / Merchant Testing','about 12,500 · split into 5 parts of ≤3,000'],['wait','All Waitlisted','about 900 · retrigger-only workbook']];
+const OPTS=[['probe','Check storefronts in a browser','Confirms dead stores before any move. Slower.',false],['hooks','Check webhooks','Turn off to save ~7 min; Shopify rows then read NOT CHECKED.',true],['oos','Also scan out-of-scope merchants','Only for Merchant-Side Ingestion. About doubles the run.',false]];
+function openRun(){
+  layer(`<div class="scrim" data-close></div><div class="sheet" role="dialog" aria-modal="true" aria-label="Run a pull"><button class="x" data-close aria-label="Close">×</button><h2>Run today's pull</h2><p class="sample" style="margin:6px 0 0">Reads MerchantPortal as you, through your signed-in debug Chrome. Read only.</p>
+  <div class="opt">${DS.map(([k,l,d],i)=>`<label><input type="radio" name="ds" value="${k}" ${i?'':'checked'}><span><b>${l}</b><small>${d}</small></span></label>`).join('')}</div>
+  <h3 style="font-size:14px;margin:16px 0 0;color:var(--mute)">Options</h3>
+  <div class="opt">${OPTS.map(([k,l,d,c])=>`<label><input type="checkbox" value="${k}" ${c?'checked':''}><span><b>${l}</b><small>${d}</small></span></label>`).join('')}</div>
+  <details><summary>Or load an exported workbook instead</summary><div class="row"><input type="file" aria-label="Workbook file" accept=".xlsx,.csv"></div></details>
+  <div class="sheetact"><small>Progress shows in the bar at the bottom; you can keep working.</small><button class="btn" data-close>Cancel</button><button class="btn p" id="rungo">Start</button></div></div>`);
+  $('#rungo').onclick=()=>{const n=document.querySelector('[name=ds]:checked').nextElementSibling.querySelector('b').textContent;closeLayer();let p=0;const w=setInterval(()=>{p+=5;dock(`${n}: reading merchants ${p}%`,p);if(p>=100){clearInterval(w);dock(`${n} finished · board updated`,100);toast(`${n} finished. The board shows today's work.`)}},250)};
+}
+
+/* report */
+function drawRep(){
+  const done=cards.filter(c=>c.lane==='done').reduce((a,c)=>a+c.n,0),wait=cards.filter(c=>c.lane==='review').reduce((a,c)=>a+c.n,0);
+  $('#rep').innerHTML=[[FLOW[1][1].toLocaleString(),'in scope'],[FLOW[2][1].toLocaleString(),'with an issue'],[done,'fixed today'],[wait,'waiting for review']].map(([b,s])=>`<div><b>${b}</b><span>${s}</span></div>`).join('');
+}
+
+/* routing */
+function go(v){if(location.hash!=='#'+v)location.hash=v;else show()}
+function show(){const v=(location.hash.slice(1))||'today';const ok=['today','merchants','tools','history'].includes(v)?v:'today';if(ok==='history')drawRep();if(ok==='tools')drawTools();
+  document.querySelectorAll('.view').forEach(s=>s.hidden=s.id!=='v-'+ok);
+  document.querySelectorAll('nav a').forEach(a=>a.dataset.v===ok?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'))}
+
+/* glossary tip */
+const tip=$('#tip');
+function showTip(el){const t=GL[el.dataset.g];if(!t)return;tip.textContent=t;tip.hidden=false;const r=el.getBoundingClientRect();tip.style.left=Math.min(innerWidth-296,Math.max(8,r.left))+'px';tip.style.top=(r.bottom+8)+'px'}
+document.addEventListener('mouseover',e=>{const el=e.target.closest('.g');el?showTip(el):tip.hidden=true});
+document.addEventListener('focusin',e=>{const el=e.target.closest('.g');el?showTip(el):tip.hidden=true});
+
+/* events */
+document.addEventListener('click',e=>{
+  const t=e.target;
+  if(t.closest('[data-close]')){closeLayer();return}
+  const o=t.closest('[data-open]');if(o&&o.dataset.open){openReview(o.dataset.open);return}
+  const l=t.closest('[data-list]');if(l){filter='All';query='';go('merchants');const ms=M.filter(m=>m.card===l.dataset.list);query=ms.length===1?ms[0].name:'';$('#q').value=query;drawRows();if(ms.length>1)toast(`${ms.length} sample merchants on this card are highlighted in the list`);return}
+  const f=t.closest('[data-fil]');if(f){filter=f.dataset.fil;drawRows();return}
+  const r=t.closest('tr[data-m]');if(r){openDrawer(r.dataset.m);return}
+  const fr=t.closest('[data-f]');if(fr){const i=+fr.dataset.f;filter=i===4?'Done':i===3?'Needs action':i===2?'Blocked':'All';go('merchants');drawRows();return}
+  const tl=t.closest('[data-tool]');if(tl){tool=tl.dataset.tool;drawTools();return}
+  if(t.closest('#bulkgo')){bulkRun();return}
+  if(t.closest('#runbtn')){openRun();return}
+  if(t.closest('#theme')){const r=document.documentElement,d=r.dataset.theme==='dark'||(!r.dataset.theme&&matchMedia('(prefers-color-scheme:dark)').matches);r.dataset.theme=d?'light':'dark';return}
+  if(t.closest('#teams')){const txt=`MCP daily — ${new Date().toLocaleDateString()}\nIn scope ${FLOW[1][1]} · with an issue ${FLOW[2][1]} · fixed today ${FLOW[4][1]}\n`+log.map(l=>`• ${l.what}: ${l.r}`).join('\n');navigator.clipboard?.writeText(txt).then(()=>$('#teamsok').textContent='Copied — paste into Teams',()=>$('#teamsok').textContent='Copy blocked here; works in the real hub');return}
+  const nt=t.closest('[data-note]');if(nt){toast(nt.dataset.note);return}
+  const fb=t.closest('.fil button:not([data-fil])');if(fb){fb.parentElement.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b===fb));return}
+  if(t.closest('#kopen')||t.closest('#dk'))openPal();
+});
+document.addEventListener('keydown',e=>{
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();openPal()}
+  else if(e.key==='Escape'&&$('#layer').innerHTML)closeLayer();
+  else if(e.key==='Enter'&&e.target.matches('tr[data-m]'))openDrawer(e.target.dataset.m);
+});
+$('#q').addEventListener('input',e=>{query=e.target.value;drawRows()});
+addEventListener('hashchange',show);
+
+drawFlow();drawBoard();drawRows();drawHist();show();dock('MCP pull finished 07:45 · 3,412 merchants read',100);
+}
+</script>
+</body>
+</html>

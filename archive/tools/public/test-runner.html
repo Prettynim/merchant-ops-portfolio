@@ -1,0 +1,692 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Test Runner UI — Merchant Issue Detection</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg:#0d1117; --surface:#161b22; --surface2:#1c2128; --border:#30363d;
+  --text:#e6edf3; --muted:#8b949e; --accent:#2f81f7;
+  --green:#3fb950; --red:#f85149; --yellow:#d29922;
+  --cyan:#79c0ff; --radius:8px;
+}
+
+/* ── Root: fixed 100vh, no page scroll ── */
+html, body {
+  height: 100%; overflow: hidden;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  background: var(--bg); color: var(--text);
+}
+.root { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+
+/* ── Header ── */
+header {
+  background: var(--surface); border-bottom: 1px solid var(--border);
+  padding: 0 20px; height: 52px; display: flex; align-items: center; gap: 12px;
+  flex-shrink: 0;
+}
+.logo { font-size: 18px; }
+header h1 { font-size: 15px; font-weight: 600; }
+header .sub { font-size: 11px; color: var(--muted); }
+.hdr-mid {
+  margin-left: auto; margin-right: auto;
+  flex: 1; max-width: 500px; display: flex; flex-direction: column; gap: 4px; padding: 0 20px;
+}
+.prog-track { width: 100%; height: 3px; background: var(--border); border-radius: 2px; overflow: hidden; }
+.prog-fill  { height: 100%; width: 0%; background: var(--green); border-radius: 2px; transition: width .4s; }
+.prog-fill.fail { background: var(--red); }
+.prog-info  { display: flex; justify-content: space-between; font-size: 10px; color: var(--muted); }
+.prog-current { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 70%; }
+.prog-stats { display: flex; gap: 10px; flex-shrink: 0; }
+.cnt-pass { color: var(--green); }
+.cnt-fail { color: var(--red); }
+.hdr-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.status-pill {
+  display: flex; align-items: center; gap: 6px;
+  background: var(--surface2); border: 1px solid var(--border);
+  border-radius: 20px; padding: 3px 10px 3px 7px; font-size: 11px; color: var(--muted);
+}
+.sdot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); }
+.sdot.running { background: var(--green); animation: pulse 1.2s infinite; }
+.sdot.pass    { background: var(--green); }
+.sdot.fail    { background: var(--red); }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.3} }
+@keyframes spin  { to{transform:rotate(360deg)} }
+
+/* ── Body layout: left + right ── */
+.body { display: flex; flex: 1; overflow: hidden; min-height: 0; }
+
+/* ── Left panel ── */
+.left {
+  width: 340px; flex-shrink: 0;
+  border-right: 1px solid var(--border);
+  display: flex; flex-direction: column;
+  overflow: hidden;
+}
+.sec-head {
+  font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px;
+  color: var(--muted); padding: 9px 14px 7px;
+  background: var(--surface2); border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: space-between; flex-shrink: 0;
+}
+.sec-body { padding: 10px 12px; overflow-y: auto; }
+
+/* Sites */
+.sites-sec { flex: 1; display: flex; flex-direction: column; overflow: hidden; border-bottom: 1px solid var(--border); min-height: 0; }
+.sites-list { flex: 1; overflow-y: auto; padding: 4px 6px; min-height: 0; }
+.site-row { display: flex; align-items: center; gap: 7px; padding: 5px 7px; border-radius: 5px; transition: background .1s; }
+.site-row:hover { background: var(--surface2); }
+.site-row input[type=checkbox] { accent-color: var(--accent); flex-shrink: 0; cursor: pointer; }
+.site-info { flex: 1; min-width: 0; }
+.site-name { font-size: 12px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.site-url  { font-size: 10px; color: var(--muted); font-family: monospace; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.site-del  { background: none; border: none; color: var(--muted); font-size: 12px; cursor: pointer; padding: 2px 4px; border-radius: 3px; transition: color .15s; flex-shrink: 0; }
+.site-del:hover { color: var(--red); }
+.sites-empty { color: var(--muted); font-size: 12px; padding: 12px; text-align: center; }
+.add-form { padding: 7px 10px 9px; border-top: 1px solid var(--border); flex-shrink: 0; }
+.add-row  { display: flex; gap: 5px; }
+.add-form input { flex: 1; background: var(--surface2); border: 1px solid var(--border); border-radius: 5px; color: var(--text); font-size: 11px; padding: 5px 8px; outline: none; transition: border-color .15s; min-width: 0; }
+.add-form input:focus { border-color: var(--accent); }
+.add-form input::placeholder { color: var(--muted); }
+.btn-add { background: var(--accent); border: none; color: #fff; font-size: 11px; font-weight: 600; padding: 5px 10px; border-radius: 5px; cursor: pointer; white-space: nowrap; transition: filter .15s; }
+.btn-add:hover { filter: brightness(1.1); }
+
+/* TC chips */
+.tc-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 5px; }
+.tc-chip { display: flex; align-items: flex-start; gap: 5px; background: var(--surface2); border: 1px solid var(--border); border-radius: 5px; padding: 6px 7px; cursor: pointer; transition: border-color .15s; user-select: none; }
+.tc-chip input { display: none; }
+.tc-chip.on { border-color: var(--accent); background: rgba(47,129,247,.08); }
+.tc-label { font-size: 11px; font-weight: 700; }
+.tc-desc  { font-size: 9px; color: var(--muted); margin-top: 1px; line-height: 1.3; }
+.tc-chip.on .tc-desc { color: var(--cyan); }
+.tc-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--border); flex-shrink: 0; margin-top: 3px; transition: background .15s; }
+.tc-chip.on .tc-dot { background: var(--accent); }
+
+/* Options */
+.opt-row { display: flex; align-items: center; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid var(--border); }
+.opt-row:last-child { border-bottom: none; }
+.opt-label { font-size: 12px; }
+.toggle { position: relative; display: inline-block; width: 34px; height: 19px; }
+.toggle input { opacity: 0; width: 0; height: 0; }
+.slider { position: absolute; inset: 0; background: var(--border); border-radius: 19px; cursor: pointer; transition: background .2s; }
+.slider::before { content: ""; position: absolute; width: 13px; height: 13px; left: 3px; top: 3px; background: #fff; border-radius: 50%; transition: transform .2s; }
+.toggle input:checked + .slider { background: var(--accent); }
+.toggle input:checked + .slider::before { transform: translateX(15px); }
+.btn-group { display: flex; }
+.btn-group button { flex: 1; padding: 4px 6px; font-size: 10px; font-weight: 500; background: var(--surface2); border: 1px solid var(--border); color: var(--muted); cursor: pointer; transition: all .15s; }
+.btn-group button:first-child { border-radius: 5px 0 0 5px; }
+.btn-group button:last-child  { border-radius: 0 5px 5px 0; border-left: none; }
+.btn-group button:not(:first-child):not(:last-child) { border-left: none; }
+.btn-group button.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+/* Run/Stop */
+.run-area { padding: 9px 10px; flex-shrink: 0; display: flex; gap: 6px; border-top: 1px solid var(--border); }
+#run-btn { flex: 1; padding: 9px; background: var(--green); border: none; border-radius: var(--radius); color: #fff; font-size: 13px; font-weight: 600; cursor: pointer; transition: filter .15s; display: flex; align-items: center; justify-content: center; gap: 6px; }
+#run-btn:hover:not(:disabled) { filter: brightness(1.1); }
+#run-btn:disabled { opacity: .4; cursor: not-allowed; }
+.run-spin { width: 13px; height: 13px; border: 2px solid rgba(255,255,255,.3); border-top-color: #fff; border-radius: 50%; animation: spin .7s linear infinite; display: none; }
+#run-btn.running .run-spin { display: block; }
+#stop-btn { padding: 9px 13px; background: none; border: 1px solid var(--red); border-radius: var(--radius); color: var(--red); font-size: 12px; font-weight: 600; cursor: pointer; display: none; transition: all .15s; white-space: nowrap; }
+#stop-btn:hover { background: rgba(248,81,73,.1); }
+#stop-btn.vis { display: block; }
+
+/* Sel bar */
+.sel-bar { display: flex; gap: 4px; }
+.sel-bar button { background: none; border: 1px solid var(--border); color: var(--muted); font-size: 9px; padding: 2px 6px; border-radius: 3px; cursor: pointer; transition: all .15s; }
+.sel-bar button:hover { color: var(--text); border-color: var(--muted); }
+
+/* ── Right panel: cards + log ── */
+.right {
+  flex: 1; display: flex; flex-direction: column; overflow: hidden; min-height: 0;
+}
+
+/* Test cards area — fixed, no growth */
+#cards-section {
+  flex: 1; display: flex; flex-direction: column; overflow: hidden; min-height: 0;
+  border-bottom: 1px solid var(--border);
+}
+.cards-bar {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 7px 16px; background: var(--surface2);
+  border-bottom: 1px solid var(--border); flex-shrink: 0;
+  font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: var(--muted);
+}
+.cards-bar-right { display: flex; gap: 14px; font-size: 11px; letter-spacing: 0; text-transform: none; font-weight: 400; }
+#cards-grid {
+  flex: 1; overflow-y: auto; padding: 10px 14px;
+  display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+  align-content: start;
+}
+.cards-ph { grid-column: 1/-1; color: var(--muted); font-size: 12px; padding: 24px; text-align: center; text-transform: none; letter-spacing: 0; font-weight: 400; }
+
+/* TC card */
+.tc-card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); overflow: hidden; transition: border-color .2s;
+  display: flex; flex-direction: column;
+}
+.tc-card.running { border-color: var(--yellow); }
+.tc-card.pass    { border-color: rgba(63,185,80,.45); }
+.tc-card.fail    { border-color: rgba(248,81,73,.45); }
+.tc-card.skip    { border-color: rgba(139,148,158,.3); opacity: .75; }
+
+.card-head {
+  display: flex; align-items: center; gap: 8px;
+  padding: 8px 10px; cursor: pointer; user-select: none;
+  border-bottom: 1px solid transparent; transition: background .1s;
+}
+.card-head:hover { background: var(--surface2); }
+.tc-card.open .card-head { border-bottom-color: var(--border); }
+
+.card-spin { width: 13px; height: 13px; border: 2px solid rgba(212,176,66,.3); border-top-color: var(--yellow); border-radius: 50%; animation: spin .8s linear infinite; flex-shrink: 0; }
+.card-icon { font-size: 13px; flex-shrink: 0; width: 16px; text-align: center; line-height: 1; }
+.card-tc   { font-size: 12px; font-weight: 700; flex-shrink: 0; color: var(--text); }
+.card-dur  { font-size: 10px; color: var(--muted); font-family: monospace; flex-shrink: 0; margin-left: auto; }
+.card-chev { font-size: 9px; color: var(--muted); flex-shrink: 0; transition: transform .2s; margin-left: 4px; }
+.tc-card.open .card-chev { transform: rotate(90deg); }
+.card-site { font-size: 10px; color: var(--muted); flex-shrink: 0; max-width: 100px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.card-body { display: none; padding: 7px 10px 9px; flex: 1; overflow-y: auto; max-height: 160px; }
+.tc-card.open .card-body { display: block; }
+
+.step-list { display: flex; flex-direction: column; gap: 2px; }
+.step-row  { display: flex; align-items: flex-start; gap: 6px; font-size: 11px; padding: 2px 0; }
+.step-icon { flex-shrink: 0; width: 12px; text-align: center; margin-top: 1px; font-size: 10px; }
+.step-name { flex: 1; color: var(--muted); line-height: 1.4; }
+.step-dur  { font-size: 9px; color: #3d444d; font-family: monospace; flex-shrink: 0; }
+.step-row.spass .step-name { color: var(--text); }
+.step-row.sfail .step-name { color: var(--red); }
+.step-row.srun  .step-name { color: var(--yellow); }
+.err-block {
+  margin-top: 6px; padding: 6px 8px;
+  background: rgba(248,81,73,.07); border: 1px solid rgba(248,81,73,.25);
+  border-radius: 4px; font-size: 10px; font-family: monospace;
+  color: var(--red); white-space: pre-wrap; word-break: break-all;
+  max-height: 70px; overflow-y: auto;
+}
+.no-steps { color: var(--muted); font-size: 10px; }
+
+/* ── Log panel — fixed height ── */
+#log-section {
+  height: 210px; flex-shrink: 0;
+  display: flex; flex-direction: column; overflow: hidden;
+}
+.log-bar {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 6px 14px; background: var(--surface2);
+  border-bottom: 1px solid var(--border); flex-shrink: 0;
+}
+.log-bar-l { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); }
+.log-bar-r { display: flex; align-items: center; gap: 8px; }
+#log-lines { font-size: 11px; color: var(--muted); }
+#clear-log { background: none; border: 1px solid var(--border); color: var(--muted); font-size: 10px; padding: 2px 7px; border-radius: 3px; cursor: pointer; transition: all .15s; }
+#clear-log:hover { color: var(--text); border-color: var(--muted); }
+#log {
+  flex: 1; background: #010409; overflow-y: auto; padding: 7px 14px;
+  font-family: "JetBrains Mono", "Fira Code", monospace; font-size: 11px; line-height: 1.6;
+}
+.le { display: flex; gap: 8px; white-space: pre-wrap; word-break: break-all; }
+.le .ts  { color: #3d444d; flex-shrink: 0; user-select: none; }
+.le .msg { flex: 1; }
+.le.stdout .msg { color: #8b949e; }
+.le.stderr .msg { color: var(--yellow); }
+.le.tool   .msg { color: var(--cyan); }
+.le.pass   .msg { color: var(--green); font-weight: 600; }
+.le.fail   .msg { color: var(--red); font-weight: 600; }
+.log-ph { color: #3d444d; font-size: 12px; padding: 14px; text-align: center; }
+
+::-webkit-scrollbar { width: 4px; height: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+</style>
+</head>
+<body>
+<div class="root">
+
+<!-- Header with inline progress bar -->
+<header>
+  <div class="logo">🧪</div>
+  <div>
+    <h1>Test Runner UI</h1>
+    <div class="sub">Shopping Agent · Playwright</div>
+  </div>
+  <div class="hdr-mid">
+    <div class="prog-info">
+      <span class="prog-current" id="prog-current">Ready</span>
+      <div class="prog-stats">
+        <span><span class="cnt-pass" id="cnt-pass">0</span> ✔</span>
+        <span><span class="cnt-fail" id="cnt-fail">0</span> ✘</span>
+        <span><span id="cnt-skip" style="color:var(--muted)">0</span> ⏭</span>
+        <span id="cnt-ratio" style="color:var(--muted)">0/0</span>
+      </div>
+    </div>
+    <div class="prog-track"><div class="prog-fill" id="prog-fill"></div></div>
+  </div>
+  <div class="hdr-right">
+    <div class="status-pill">
+      <div class="sdot" id="sdot"></div>
+      <span id="slabel">Idle</span>
+    </div>
+  </div>
+</header>
+
+<div class="body">
+
+  <!-- LEFT: Config -->
+  <div class="left">
+
+    <!-- Sites -->
+    <div class="sites-sec">
+      <div class="sec-head">
+        Sites <span id="site-count" style="font-weight:400;color:var(--text);margin-left:4px">0</span>
+        <div class="sel-bar">
+          <button onclick="selectAll(true)">All</button>
+          <button onclick="selectAll(false)">None</button>
+          <button onclick="saveSites()" title="Save to sites.json">💾</button>
+        </div>
+      </div>
+      <div class="sites-list" id="sites-list">
+        <p class="sites-empty">No sites — add one below.</p>
+      </div>
+      <div class="add-form">
+        <div class="add-row">
+          <input type="text" id="new-name" placeholder="Name (optional)" style="flex:1" />
+          <input type="text" id="new-url"  placeholder="sample-store.example" style="flex:2" />
+          <button class="btn-add" onclick="addSite()">Add</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- TC toggles -->
+    <div style="border-bottom:1px solid var(--border);flex-shrink:0">
+      <div class="sec-head">
+        Test Cases
+        <div class="sel-bar">
+          <button onclick="setAllTc(true)">All</button>
+          <button onclick="setAllTc(false)">None</button>
+        </div>
+      </div>
+      <div class="sec-body" style="padding:8px 10px">
+        <div class="tc-grid" id="tc-grid"></div>
+      </div>
+    </div>
+
+    <!-- Options -->
+    <div style="border-bottom:1px solid var(--border);flex-shrink:0">
+      <div class="sec-head">Options</div>
+      <div class="sec-body">
+        <div class="opt-row">
+          <span class="opt-label">Suite</span>
+          <div class="btn-group" id="suite-grp">
+            <button class="active" data-suite="shopping" onclick="setSuite(this)">Shopping</button>
+            <button data-suite="sanity" onclick="setSuite(this)">Sanity</button>
+          </div>
+        </div>
+        <div class="opt-row">
+          <span class="opt-label">Browser</span>
+          <div class="btn-group" id="proj-grp">
+            <button class="active" data-project="Chrome" onclick="setProject(this)">Chrome</button>
+            <button data-project="Firefox" onclick="setProject(this)">Firefox</button>
+            <button data-project="Mobile Chrome" onclick="setProject(this)">Mobile</button>
+          </div>
+        </div>
+        <div class="opt-row">
+          <span class="opt-label">Headed</span>
+          <label class="toggle"><input type="checkbox" id="opt-headed"><span class="slider"></span></label>
+        </div>
+      </div>
+    </div>
+
+    <!-- Run / Stop -->
+    <div class="run-area">
+      <button id="run-btn" onclick="runTests()" disabled>
+        <div class="run-spin"></div>
+        <span id="run-label">▶  Run Tests</span>
+      </button>
+      <button id="stop-btn" onclick="stopTests()">■ Stop</button>
+    </div>
+
+  </div>
+
+  <!-- RIGHT: cards + log -->
+  <div class="right">
+
+    <!-- Test cards grid -->
+    <div id="cards-section">
+      <div class="cards-bar">
+        Results
+        <div class="cards-bar-right">
+          <span id="cards-count" style="color:var(--muted)">0 cards</span>
+        </div>
+      </div>
+      <div id="cards-grid">
+        <p class="cards-ph">Test cards will appear here as each TC runs…</p>
+      </div>
+    </div>
+
+    <!-- Raw log -->
+    <div id="log-section">
+      <div class="log-bar">
+        <span class="log-bar-l">Raw Output</span>
+        <div class="log-bar-r">
+          <span id="log-lines">0 lines</span>
+          <button id="clear-log" onclick="clearLog()">Clear</button>
+        </div>
+      </div>
+      <div id="log"><p class="log-ph">Playwright output will stream here…</p></div>
+    </div>
+
+  </div>
+</div>
+</div>
+
+<script>
+// ── State ─────────────────────────────────────────────────────────────────────
+let sites = [], evtSrc = null, logReady = false, logCount = 0;
+let running = false, selectedProject = "Chrome", selectedSuite = "shopping";
+
+const TC_DEFS = [
+  { id:"TC1", label:"TC1", desc:"Open & Find Chat" },
+  { id:"TC2", label:"TC2", desc:"Left → Cart" },
+  { id:"TC3", label:"TC3", desc:"Middle + Sub" },
+  { id:"TC4", label:"TC4", desc:"Right + Carousel" },
+  { id:"TC5", label:"TC5", desc:"Text & Image" },
+  { id:"TC6", label:"TC6", desc:"Mobile API" },
+];
+const tcState = Object.fromEntries(TC_DEFS.map(t => [t.id, true]));
+
+// ── Card state ────────────────────────────────────────────────────────────────
+const cards = {};
+let totalTests = 0, doneTests = 0, passedTests = 0, failedTests = 0, skippedTests = 0;
+
+function cardKey(site, tc) { return `${site}||${tc}`; }
+
+function getCard(site, tc) {
+  const k = cardKey(site, tc);
+  if (!cards[k]) cards[k] = { site, tc, name: tc, status: "pending", duration: "", steps: [], error: "" };
+  return cards[k];
+}
+
+function renderCard(site, tc) {
+  const k = cardKey(site, tc);
+  const d = cards[k];
+  if (!d) return;
+
+  // Remove placeholder
+  const ph = document.querySelector(".cards-ph");
+  if (ph) ph.remove();
+
+  const safeId = `card-${k.replace(/[^a-z0-9]/gi, "_")}`;
+  let el = document.getElementById(safeId);
+  if (!el) {
+    el = document.createElement("div");
+    el.id = safeId;
+    el.className = "tc-card";
+    document.getElementById("cards-grid").appendChild(el);
+    document.getElementById("cards-count").textContent = document.querySelectorAll(".tc-card").length + " cards";
+  }
+
+  const wasOpen = el.classList.contains("open");
+
+  const iconHTML = d.status === "running"
+    ? `<div class="card-spin"></div>`
+    : `<div class="card-icon">${{pass:"✅",fail:"❌",skip:"⏭",pending:"⏸"}[d.status] ?? "⏸"}</div>`;
+
+  const stepsHTML = d.steps.length
+    ? d.steps.map(s => `
+      <div class="step-row ${s.status === "pass" ? "spass" : s.status === "fail" ? "sfail" : "srun"}">
+        <span class="step-icon">${s.status==="pass"?"✓":s.status==="fail"?"✘":"›"}</span>
+        <span class="step-name">${esc(s.name)}</span>
+        <span class="step-dur">${esc(s.duration||"")}</span>
+      </div>`).join("")
+    : `<span class="no-steps">No steps captured</span>`;
+
+  const errHTML = d.error
+    ? d.status === "skip"
+      ? `<div class="err-block" style="color:var(--muted);background:rgba(139,148,158,.07);border-color:rgba(139,148,158,.2)">⏭ ${esc(d.error)}</div>`
+      : `<div class="err-block">${esc(d.error)}</div>`
+    : "";
+
+  el.className = `tc-card ${d.status}${wasOpen || d.status === "running" || d.status === "fail" ? " open" : ""}`;
+  el.innerHTML = `
+    <div class="card-head" onclick="this.parentElement.classList.toggle('open')">
+      ${iconHTML}
+      <span class="card-tc">${esc(d.tc)}</span>
+      <span class="card-site">${esc(d.site)}</span>
+      <span class="card-dur">${esc(d.duration)}</span>
+      <span class="card-chev">›</span>
+    </div>
+    <div class="card-body">
+      <div class="step-list">${stepsHTML}</div>
+      ${errHTML}
+    </div>`;
+}
+
+function updateProgress() {
+  const pct = totalTests > 0 ? Math.round((doneTests / totalTests) * 100) : 0;
+  document.getElementById("prog-fill").style.width = `${pct}%`;
+  document.getElementById("prog-fill").className = `prog-fill${failedTests > 0 ? " fail" : ""}`;
+  document.getElementById("cnt-pass").textContent  = passedTests;
+  document.getElementById("cnt-fail").textContent  = failedTests;
+  document.getElementById("cnt-skip").textContent  = skippedTests;
+  document.getElementById("cnt-ratio").textContent = `${doneTests}/${totalTests || "?"}`;
+}
+
+function clearCards() {
+  Object.keys(cards).forEach(k => delete cards[k]);
+  totalTests = doneTests = passedTests = failedTests = skippedTests = 0;
+  document.getElementById("cards-grid").innerHTML = '<p class="cards-ph">Test cards will appear here as each TC runs…</p>';
+  document.getElementById("cards-count").textContent = "0 cards";
+  document.getElementById("prog-fill").style.width = "0%";
+  document.getElementById("prog-current").textContent = "Ready";
+  document.getElementById("cnt-pass").textContent = "0";
+  document.getElementById("cnt-fail").textContent = "0";
+  document.getElementById("cnt-skip").textContent = "0";
+  document.getElementById("cnt-ratio").textContent = "0/0";
+}
+
+// ── Handle testEvent ──────────────────────────────────────────────────────────
+function handleTestEvent(ev) {
+  switch (ev.kind) {
+    case "total":
+      totalTests = ev.total; updateProgress(); break;
+
+    case "start": {
+      const d = getCard(ev.site, ev.tc);
+      d.name = ev.name || ev.tc; d.status = "running"; d.steps = []; d.error = "";
+      document.getElementById("prog-current").textContent = `▶ ${ev.tc}  [${ev.site}]`;
+      renderCard(ev.site, ev.tc); updateProgress(); break;
+    }
+    case "step-start": {
+      const d = getCard(ev.site, ev.tc);
+      d.steps.push({ name: ev.step, status: "run", duration: "" });
+      renderCard(ev.site, ev.tc); break;
+    }
+    case "step-pass": {
+      const d = getCard(ev.site, ev.tc);
+      const existing = d.steps.findIndex(s => s.name === ev.step && s.status === "run");
+      if (existing >= 0) { d.steps[existing].status = "pass"; d.steps[existing].duration = ev.duration || ""; }
+      else d.steps.push({ name: ev.step, status: "pass", duration: ev.duration || "" });
+      renderCard(ev.site, ev.tc); break;
+    }
+    case "step-fail": {
+      const d = getCard(ev.site, ev.tc);
+      const existing = d.steps.findIndex(s => s.name === ev.step && s.status === "run");
+      if (existing >= 0) { d.steps[existing].status = "fail"; d.steps[existing].duration = ev.duration || ""; }
+      else d.steps.push({ name: ev.step, status: "fail", duration: ev.duration || "" });
+      renderCard(ev.site, ev.tc); break;
+    }
+    case "pass": {
+      const d = getCard(ev.site, ev.tc);
+      d.status = "pass"; d.duration = ev.duration || "";
+      doneTests = ev.done || doneTests + 1; totalTests = ev.total || totalTests; passedTests++;
+      document.getElementById("prog-current").textContent = `✔ ${ev.tc}  [${ev.site}]  ${d.duration}`;
+      renderCard(ev.site, ev.tc); updateProgress(); break;
+    }
+    case "fail": {
+      const d = getCard(ev.site, ev.tc);
+      d.status = "fail"; d.error = ev.error || "";
+      doneTests = ev.done || doneTests + 1; totalTests = ev.total || totalTests; failedTests++;
+      document.getElementById("prog-current").textContent = `✘ ${ev.tc}  [${ev.site}]  FAILED`;
+      renderCard(ev.site, ev.tc); updateProgress(); break;
+    }
+    case "skip": {
+      const d = getCard(ev.site, ev.tc);
+      d.status = "skip"; d.error = ev.reason || "Skipped";
+      doneTests = ev.done || doneTests + 1; totalTests = ev.total || totalTests; skippedTests++;
+      document.getElementById("prog-current").textContent = `⏭ ${ev.tc}  [${ev.site}]  ${ev.reason || "Skipped"}`;
+      renderCard(ev.site, ev.tc); updateProgress(); break;
+    }
+    case "error-detail": {
+      const d = getCard(ev.site, ev.tc);
+      if (!d.error) { d.error = ev.error; renderCard(ev.site, ev.tc); }
+      break;
+    }
+  }
+}
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+window.addEventListener("DOMContentLoaded", () => {
+  renderTcGrid(); connectSSE(); loadSites(); syncStatus();
+});
+
+// ── TC grid ───────────────────────────────────────────────────────────────────
+function renderTcGrid() {
+  const g = document.getElementById("tc-grid"); g.innerHTML = "";
+  for (const tc of TC_DEFS) {
+    const chip = document.createElement("label");
+    chip.className = `tc-chip ${tcState[tc.id] ? "on" : ""}`;
+    chip.innerHTML = `<input type="checkbox" ${tcState[tc.id] ? "checked" : ""} onchange="toggleTc('${tc.id}',this.checked)">
+      <div class="tc-dot"></div>
+      <div><div class="tc-label">${tc.label}</div><div class="tc-desc">${tc.desc}</div></div>`;
+    g.appendChild(chip);
+  }
+}
+function toggleTc(id, on) { tcState[id] = on; renderTcGrid(); }
+function setAllTc(on) { TC_DEFS.forEach(t => tcState[t.id] = on); renderTcGrid(); }
+
+// ── Sites ─────────────────────────────────────────────────────────────────────
+async function loadSites() {
+  try { sites = (await (await fetch("/sites")).json()).map(s => ({ ...s, enabled: true })); renderSiteList(); } catch {}
+}
+async function saveSites() {
+  const p = sites.filter(s => s.enabled).map(({ name, url }) => ({ name, url }));
+  try {
+    await fetch("/sites", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(p) });
+    logLine(`[UI] Saved ${p.length} site(s)`, "tool");
+  } catch (e) { logLine(`Save failed: ${e.message}`, "fail"); }
+}
+function renderSiteList() {
+  const list = document.getElementById("sites-list");
+  document.getElementById("site-count").textContent = sites.length;
+  if (!sites.length) { list.innerHTML = '<p class="sites-empty">No sites — add one below.</p>'; updateRunBtn(); return; }
+  list.innerHTML = "";
+  sites.forEach((s, i) => {
+    const row = document.createElement("div"); row.className = "site-row";
+    row.innerHTML = `<input type="checkbox" ${s.enabled?"checked":""} onchange="toggleSite(${i},this.checked)"/>
+      <div class="site-info"><div class="site-name">${esc(s.name)}</div><div class="site-url">${esc(s.url)}</div></div>
+      <button class="site-del" onclick="removeSite(${i})">✕</button>`;
+    list.appendChild(row);
+  });
+  updateRunBtn();
+}
+function toggleSite(i, on) { sites[i].enabled = on; updateRunBtn(); }
+function selectAll(on) { sites.forEach(s => s.enabled = on); renderSiteList(); }
+function removeSite(i) { sites.splice(i, 1); renderSiteList(); }
+function addSite() {
+  const ne = document.getElementById("new-name"), ue = document.getElementById("new-url");
+  let url = ue.value.trim(); if (!url) return;
+  if (!/^https?:\/\//i.test(url)) url = "https://" + url;
+  let name = ne.value.trim();
+  if (!name) { try { name = new URL(url).hostname.replace(/^www\./,"").replace(/\.myshopify\.com$/,""); } catch { name = url; } }
+  sites.push({ name, url, enabled: true }); ne.value = ""; ue.value = ""; renderSiteList();
+}
+document.addEventListener("keydown", e => { if (e.key === "Enter" && document.activeElement?.id === "new-url") addSite(); });
+function updateRunBtn() {
+  document.getElementById("run-btn").disabled = running || !sites.some(s => s.enabled) || !Object.values(tcState).some(Boolean);
+}
+
+// ── Options ───────────────────────────────────────────────────────────────────
+function setProject(btn) {
+  document.querySelectorAll("#proj-grp button").forEach(b => b.classList.remove("active"));
+  btn.classList.add("active"); selectedProject = btn.dataset.project;
+}
+function setSuite(btn) {
+  document.querySelectorAll("#suite-grp button").forEach(b => b.classList.remove("active"));
+  btn.classList.add("active"); selectedSuite = btn.dataset.suite;
+}
+
+// ── Run / Stop ────────────────────────────────────────────────────────────────
+function setRunning(on) {
+  running = on;
+  document.getElementById("run-btn").classList.toggle("running", on);
+  document.getElementById("run-btn").disabled = on;
+  document.getElementById("stop-btn").classList.toggle("vis", on);
+  document.getElementById("sdot").className = `sdot ${on ? "running" : ""}`;
+  document.getElementById("slabel").textContent = on ? "Running…" : "Idle";
+  document.getElementById("run-label").textContent = on ? "Running…" : "▶  Run Tests";
+  if (!on) updateRunBtn();
+}
+async function runTests() {
+  const enabled = sites.filter(s => s.enabled); if (!enabled.length) return;
+  const tcs = TC_DEFS.filter(t => tcState[t.id]).map(t => t.id); if (!tcs.length) return;
+  try { await fetch("/sites", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(enabled.map(({ name, url }) => ({ name, url }))) }); } catch {}
+  clearCards(); logReady = false; logCount = 0;
+  logLine(`[UI] ${enabled.map(s=>s.name).join(", ")} · TCs: ${tcs.join(",")} · ${selectedProject}`, "tool");
+  setRunning(true);
+  try {
+    const data = await (await fetch("/run", { method:"POST", headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({ tcs, project:selectedProject, headed:document.getElementById("opt-headed").checked, suite:selectedSuite }) })).json();
+    if (!data.ok) { logLine(`Error: ${data.error}`, "fail"); setRunning(false); }
+  } catch (e) { logLine(`Network error: ${e.message}`, "fail"); setRunning(false); }
+}
+async function stopTests() { try { await fetch("/stop", { method:"POST" }); } catch {} }
+async function syncStatus() { try { if ((await (await fetch("/status")).json()).running) setRunning(true); } catch {} }
+
+// ── SSE ───────────────────────────────────────────────────────────────────────
+function connectSSE() {
+  if (evtSrc) evtSrc.close();
+  evtSrc = new EventSource("/events");
+  evtSrc.onmessage = e => {
+    const d = JSON.parse(e.data);
+    if (d.connected) return;
+    if (d.line) logLine(d.line, d.type || "stdout");
+    if (d.testEvent) handleTestEvent(d.testEvent);
+    if (d.done) {
+      setRunning(false);
+      document.getElementById("sdot").className = `sdot ${d.success ? "pass" : "fail"}`;
+      document.getElementById("slabel").textContent = d.success ? "Passed" : "Failed";
+      document.getElementById("prog-current").textContent = d.success
+        ? `✔ All ${doneTests} tests passed`
+        : `✘ Done — ${failedTests} failed · ${passedTests} passed`;
+    }
+  };
+  evtSrc.onerror = () => setTimeout(connectSSE, 2000);
+}
+
+// ── Log ───────────────────────────────────────────────────────────────────────
+const logEl = document.getElementById("log");
+function ts() { return new Date().toTimeString().slice(0,8); }
+function logLine(text, cls = "stdout") {
+  if (!logReady) { logEl.innerHTML = ""; logReady = true; }
+  const row = document.createElement("div"); row.className = `le ${cls}`;
+  row.innerHTML = `<span class="ts">${ts()}</span><span class="msg">${esc(text)}</span>`;
+  logEl.appendChild(row);
+  logEl.scrollTop = logEl.scrollHeight;
+  document.getElementById("log-lines").textContent = `${++logCount} lines`;
+}
+function clearLog() {
+  logEl.innerHTML = '<p class="log-ph">Log cleared.</p>';
+  logReady = false; logCount = 0;
+  document.getElementById("log-lines").textContent = "0 lines";
+}
+
+// ── Util ──────────────────────────────────────────────────────────────────────
+function esc(s) {
+  return String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+}
+</script>
+</body>
+</html>

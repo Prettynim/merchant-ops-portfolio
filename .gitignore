@@ -1,3 +1,118 @@
-node_modules/
-playwright-report/
+﻿node_modules/
+dist/
 test-results/
+reports/
+screenshots/
+.env
+auth/admin.json
+auth/merchantportal-session.json
+auth/chrome-profile/
+dist-electron/
+dist-server/
+
+# Python artifacts
+__pycache__/
+*.pyc
+*.pyo
+
+# Scraper debug scripts
+scraper_debug*.py
+scraper_api_test.py
+scraper_debug_api*.py
+scraper_debug_final.py
+
+# Scraper output files
+brand_check_*.csv
+brand_check_*.xlsx
+
+# Debug text dumps
+debug_*.txt
+
+# Hub runtime logs
+tools/data/hub-detached.log
+tools/data/hub-detached.log.err
+
+# Test Runner scratch: the scoped site list written per run (SITES_FILE) and the
+# failure screenshots its diagnoses reference
+test-data/.run-sites.json
+tools/data/tr-shots/
+
+# Accessibility scan receipts: captureShot() writes a PNG under <date>/ for every
+# non-ACCESSIBLE verdict, so one fleet scan lands hundreds of files (40 MB and rising).
+# Same class of run artifact as tools/data/tr-shots/ above — the verdict and its
+# evidence text live in the export, the image is reproducible by re-running the scan.
+tools/data/access-shots/
+
+# Analytics team-map --debug dumps (page HTML + screenshot, written only when a project
+# yields zero members so the selectors can be refined).
+tools/data/analytics-debug/
+
+# ── Generated work products ──────────────────────────────────────────────────
+# The dated exports every CLI and hub tab drops in the repo root
+# (YYYY-MM-DD_Title.xlsx per the file convention), plus the merchant lists fed
+# into them. Several carry MERCHANT EMAIL ADDRESSES (Analytics team maps) and must
+# never be published. Anchored with a leading slash so only the ROOT is swept —
+# test-data/*.json and tools/data/case-log.csv stay tracked.
+/*.csv
+/*.xlsx
+# .jsonl added 2026-09-28: the sweep above was extension-limited, so
+# 2026-09-08_Processing-Missing-Steps-ALL.jsonl — 3,516 real merchant store domains with
+# their verbatim portal errors — was not matched despite being exactly the kind of dated
+# root data dump this block exists to keep out. Same rule, now enforced.
+/*.jsonl
+
+# tools/data scratch: pasted id/domain lists and one-off join inputs. The tracked
+# state files next to them (case-log.csv · pi-not-reached.csv · hub-runs.json ·
+# retrigger-ledger.json · skip-list.json · index-snapshots/) are NOT matched.
+tools/data/*.txt
+tools/data/*.tsv
+tools/data/ba-ship-cache.jsonl
+tools/data/analytics-team-map.*
+
+# ── Accumulated operational state (2026-09-28) ───────────────────────────────
+# tools/data/ holds per-run merchant state, not source: 24 MB of daily roster
+# snapshots plus the case log, skip list, retrigger ledger, run manifests and hub
+# run history. It was 74% of the clone and grows every day the hub runs, so it is
+# no longer tracked — the files stay on disk and every reader already degrades to
+# empty when one is absent (readJsonArr / skip-list / case-log all return []).
+#
+# NOTE: a fresh clone therefore starts with NO retrigger ledger. The guardrail's
+# "already triggered" test then rests on the merchant's Discussion alone
+# (verifyHistory, default ON) until the ledger rebuilds. Copy tools/data/ across
+# by hand if you need the history on a new machine.
+#
+# test-data/ is deliberately NOT swept — sites.default.json, scan-list.json and
+# admin-sites.json are fixtures the tools read, not accumulated state.
+tools/data/index-snapshots/
+tools/data/runs/
+tools/data/run-journal/
+tools/data/issue-snapshots/
+tools/data/tr-runs/
+tools/data/case-log.csv
+tools/data/pi-not-reached.csv
+tools/data/skip-list.json
+tools/data/retrigger-ledger.json
+tools/data/hub-runs.json
+tools/data/email-sent*.json
+tools/data/rfm-offwaitlist-ledger.json
+tools/data/rfm-analytics-waitlisted.json
+tools/data/fix-queue/
+tools/data/escalations.json
+tools/data/*.log
+
+# Dated report artifacts at the repo root — same rule as /*.csv and /*.xlsx above,
+# these were just missed by the extension list.
+/*.docx
+tools/data/webhook-verify.json
+archive/tools/data/ba-ship-cache.jsonl
+
+# Shopify admin credentials — LOCAL ONLY (template: test-data/admin-sites.example.json)
+test-data/admin-sites.json
+
+# Sample-data mode (HUB_DEMO=1) writes here instead of tools/data — made-up runs, never real baselines.
+tools/data-demo/
+
+# Local hub settings (HUB_DATA_DIR = the shared OneDrive folder, HUB_OPERATOR = your name) — personal, never committed.
+hub.env
+
+.claude/settings.local.json

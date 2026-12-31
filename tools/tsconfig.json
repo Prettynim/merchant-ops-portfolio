@@ -1,0 +1,15 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    // ts-node runs these tools as CommonJS (package.json "type": "commonjs").
+    // "node16" is the non-deprecated successor to moduleResolution "node"/node10;
+    // TypeScript requires module and moduleResolution to be paired here.
+    "module": "node16",
+    "moduleResolution": "node16",
+    // tools/* import ../src/helpers/ScreenshotApi, so the program spans the repo root
+    // while outDir ("./dist") is inherited from ../tsconfig.json. State the root
+    // explicitly or tsc cannot work out the output layout.
+    "rootDir": ".."
+  },
+  "include": ["./**/*"]
+}

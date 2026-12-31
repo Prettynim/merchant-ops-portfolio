@@ -1,4 +1,16 @@
-{
-  "compilerOptions": { "target": "ES2022", "module": "commonjs", "strict": true, "esModuleInterop": true, "types": ["node"], "noEmit": true },
-  "include": ["playwright.config.ts", "src/**/*.ts", "e2e/**/*.ts"]
+﻿{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "resolveJsonModule": true,
+    "sourceMap": true,
+    "outDir": "./dist",
+    "forceConsistentCasingInFileNames": true
+  },
+  "include": ["src/**/*", "tests/**/*", "tools/**/*", "playwright.config.ts", "table-reporter.ts"],
+  "exclude": ["node_modules", "dist", "test-results", "Sanity Check"]
 }

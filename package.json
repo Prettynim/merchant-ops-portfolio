@@ -1,11 +1,52 @@
 {
-  "name": "merchant-ops-portfolio",
+  "name": "merchant-issue-detection",
   "version": "1.0.0",
-  "private": true,
-  "description": "Sanitized portfolio version of a merchant operations and storefront test automation platform",
+  "description": "Playwright automation for AI Shopping Agent on Shopify stores",
+  "type": "commonjs",
   "scripts": {
-    "test": "node --test",
-    "demo": "node tools/demo-hub.js"
+    "test": "playwright test",
+    "test:sanity": "playwright test tests/sanity.spec.ts",
+    "test:shopping": "playwright test tests/shopping-agent.spec.ts",
+    "test:presence": "playwright test tests/chat-presence.spec.ts --project=Chrome",
+    "test:accessibility": "playwright test tests/site-accessibility.spec.ts --project=Chrome",
+    "test:merchant-accessibility": "playwright test tests/merchant-accessibility.spec.ts --project=Chrome --workers=4",
+    "test:unit": "playwright test --project=unit --project=unit-browser",
+    "test:chrome": "playwright test --project=Chrome",
+    "test:firefox": "playwright test --project=Firefox",
+    "test:mobile": "playwright test --project=\"Mobile Chrome\"",
+    "test:mobile:chrome": "playwright test --project=\"Mobile Chrome\"",
+    "test:desktop": "playwright test --project=Chrome --project=Firefox",
+    "test:headed": "playwright test --headed --project=Chrome",
+    "test:fast": "FAST=1 playwright test --project=Chrome tests/sanity.spec.ts tests/shopping-agent.spec.ts",
+    "screenshot": "playwright test tests/screenshot-task.spec.ts --project=Chrome",
+    "screenshot:headed": "playwright test tests/screenshot-task.spec.ts --project=Chrome --headed",
+    "verify:access": "ts-node --project tools/tsconfig.json tools/verify-access-fix.ts",
+    "hub": "node tools/free-hub-port.js && ts-node --transpile-only -r ./tools/load-env.js --project tools/tsconfig.json tools/hub-server.ts",
+    "screenshot:csv": "ts-node --project tools/tsconfig.json tools/screenshot-csv.ts",
+    "typecheck": "tsc --noEmit -p tools/tsconfig.json",
+    "merchantportal:status": "ts-node --project tools/tsconfig.json tools/merchantportal-status.ts",
+    "woo:errors": "ts-node --project tools/tsconfig.json tools/woo-error-report.ts",
+    "hub:watch": "node tools/watchdog.js",
+    "report": "node tools/open-report.js",
+    "docx": "node tools/md-to-docx.js",
+    "clean": "Remove-Item -Recurse -Force reports, screenshots, test-results -ErrorAction SilentlyContinue",
+    "verify:report": "node tools/verify-report.js reports/report.json reports/typecheck.log",
+    "package": "node tools/package-hub.js",
+    "package:portable": "node tools/package-hub.js --portable",
+    "shared:migrate": "node tools/shared-migrate.js"
   },
-  "engines": { "node": ">=18" }
+  "keywords": [],
+  "author": "Young Min Kim",
+  "license": "ISC",
+  "dependencies": {
+    "exceljs": "^4.4.0",
+    "xlsx": "^0.18.5"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.58.2",
+    "cross-env": "^10.1.0",
+    "dotenv": "^17.3.1",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.9.3"
+  }
 }

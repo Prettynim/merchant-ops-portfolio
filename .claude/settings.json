@@ -1,0 +1,12 @@
+{
+  "enabledPlugins": {
+    "shopify-plugin@shopify-ai-toolkit": true
+  },
+  "permissions": {
+    "allow": [
+      "Bash(npm run typecheck)",
+      "PowerShell(npm run typecheck)",
+      "PowerShell(Get-Content *)"
+    ]
+  }
+}

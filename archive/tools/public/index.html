@@ -1,0 +1,1717 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Merchant Issue Detection Screenshot Tool</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg:       #0d1117;
+    --surface:  #161b22;
+    --surface2: #1c2128;
+    --border:   #30363d;
+    --text:     #e6edf3;
+    --muted:    #8b949e;
+    --accent:   #2f81f7;
+    --green:    #3fb950;
+    --red:      #f85149;
+    --yellow:   #d29922;
+    --cyan:     #79c0ff;
+    --orange:   #f0883e;
+    --purple:   #bc8cff;
+    --radius:   8px;
+  }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* ── Header ── */
+  header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 14px 24px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .logo {
+    width: 34px; height: 34px;
+    background: var(--accent);
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 17px; flex-shrink: 0;
+  }
+  header h1 { font-size: 16px; font-weight: 600; }
+  header .sub { font-size: 12px; color: var(--muted); }
+  .header-badge {
+    margin-left: auto;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 3px 10px;
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  /* ── Layout ── */
+  .layout {
+    display: grid;
+    grid-template-columns: 360px 1fr;
+    flex: 1;
+    overflow: hidden;
+    min-height: 0;
+  }
+
+  /* ── Panel ── */
+  .panel {
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .panel-head {
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--muted);
+    padding: 12px 18px 8px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface2);
+    flex-shrink: 0;
+  }
+  .panel-body { padding: 14px 16px; overflow-y: auto; flex: 1; }
+  /* Sticky footer — always visible at bottom of left panel */
+  .panel-footer {
+    padding: 12px 16px 14px;
+    border-top: 1px solid var(--border);
+    background: var(--surface);
+    flex-shrink: 0;
+  }
+
+  /* ── Section labels ── */
+  .section-label {
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .8px;
+    color: var(--muted);
+    margin-bottom: 8px;
+    margin-top: 16px;
+  }
+  .section-label:first-child { margin-top: 0; }
+
+  /* ── Textarea ── */
+  textarea {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    color: var(--text);
+    font-family: "JetBrains Mono", "Fira Code", monospace;
+    font-size: 11px;
+    padding: 9px 11px;
+    resize: vertical;
+    outline: none;
+    transition: border-color .15s;
+    line-height: 1.6;
+    min-height: 120px;
+  }
+  textarea:focus { border-color: var(--accent); }
+  textarea::placeholder { color: var(--muted); }
+
+  /* ── Site count bar ── */
+  .count-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 6px 0 14px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .count-bar strong { color: var(--text); }
+  .count-bar button {
+    background: none; border: 1px solid var(--border);
+    color: var(--muted); font-size: 11px;
+    padding: 2px 8px; border-radius: 4px;
+    cursor: pointer; transition: all .15s;
+  }
+  .count-bar button:hover { color: var(--red); border-color: var(--red); }
+
+  /* ── Toggle switch ── */
+  .opt-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 9px 0;
+    border-bottom: 1px solid var(--border);
+    gap: 12px;
+  }
+  .opt-row:last-child { border-bottom: none; }
+  .opt-info { flex: 1; min-width: 0; }
+  .opt-name {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text);
+    display: flex; align-items: center; gap: 6px;
+  }
+  .opt-name .badge {
+    font-size: 9px; font-weight: 700;
+    text-transform: uppercase; letter-spacing: .6px;
+    padding: 1px 5px; border-radius: 3px;
+  }
+  .badge-default { background: rgba(47,129,247,.2); color: var(--accent); }
+  .badge-implies { background: rgba(240,136,62,.15); color: var(--orange); }
+  .opt-desc { font-size: 11px; color: var(--muted); margin-top: 2px; line-height: 1.4; }
+
+  .toggle { position: relative; display: inline-block; width: 38px; height: 22px; flex-shrink: 0; }
+  .toggle input { opacity: 0; width: 0; height: 0; }
+  .slider {
+    position: absolute; inset: 0;
+    background: var(--border);
+    border-radius: 22px;
+    cursor: pointer;
+    transition: background .2s;
+  }
+  .slider::before {
+    content: "";
+    position: absolute;
+    width: 16px; height: 16px;
+    left: 3px; top: 3px;
+    background: #fff;
+    border-radius: 50%;
+    transition: transform .2s;
+  }
+  .toggle input:checked + .slider { background: var(--accent); }
+  .toggle input:checked + .slider::before { transform: translateX(16px); }
+  .toggle input:disabled + .slider { opacity: .5; cursor: not-allowed; }
+
+  /* ── Device picker ── */
+  .btn-group { display: flex; gap: 0; }
+  .btn-group button {
+    flex: 1; padding: 7px 10px; font-size: 12px; font-weight: 500;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    cursor: pointer; transition: all .15s;
+  }
+  .btn-group button:first-child { border-radius: var(--radius) 0 0 var(--radius); }
+  .btn-group button:last-child  { border-radius: 0 var(--radius) var(--radius) 0; border-left: none; }
+  .btn-group button.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+  /* ── Concurrency ── */
+  .concurrency-row {
+    display: flex; align-items: center; gap: 10px;
+    padding: 9px 0;
+  }
+  .concurrency-row label { font-size: 13px; font-weight: 500; flex: 1; }
+  .concurrency-row .hint { font-size: 11px; color: var(--muted); }
+  input[type=number] {
+    width: 56px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--text);
+    font-size: 13px;
+    padding: 4px 8px;
+    outline: none;
+    text-align: center;
+    transition: border-color .15s;
+  }
+  input[type=number]:focus { border-color: var(--accent); }
+
+  /* ── Progress ── */
+  #progress-wrap { display: none; margin-top: 10px; }
+  #progress-wrap.visible { display: block; }
+  #progress-track {
+    width: 100%; height: 5px;
+    background: var(--border);
+    border-radius: 3px; overflow: hidden;
+    margin-bottom: 5px;
+  }
+  #progress-fill {
+    height: 100%; width: 0%;
+    background: var(--green);
+    border-radius: 3px;
+    transition: width .3s ease;
+  }
+  #progress-fill.error { background: var(--red); }
+  #progress-fill.has-errors { background: var(--green); box-shadow: 0 0 6px var(--red); }
+  .progress-meta {
+    display: flex; justify-content: space-between;
+    font-size: 11px; color: var(--muted);
+  }
+  #progress-errors {
+    font-size: 10px; color: var(--red);
+    display: none; margin-top: 2px;
+  }
+  #progress-errors.visible { display: block; }
+
+  /* ── Run button ── */
+  #run-btn {
+    width: 100%; padding: 11px;
+    background: var(--green);
+    border: none; border-radius: var(--radius);
+    color: #fff; font-size: 14px; font-weight: 600;
+    cursor: pointer; transition: all .15s;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+  }
+  #run-btn:hover:not(:disabled) { filter: brightness(1.1); }
+  #run-btn:disabled { opacity: .45; cursor: not-allowed; }
+
+  /* ── Standalone Manual Capture button ── */
+  #manual-standalone-btn {
+    width: 100%; padding: 9px;
+    background: none;
+    border: 1px solid var(--orange);
+    border-radius: var(--radius);
+    color: var(--orange); font-size: 13px; font-weight: 600;
+    cursor: pointer; transition: all .15s;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    margin-top: 6px;
+  }
+  #manual-standalone-btn:hover:not(:disabled) { background: rgba(240,136,62,.12); }
+  #manual-standalone-btn:disabled { opacity: .4; cursor: not-allowed; }
+  #manual-standalone-btn .spinner { display: none; }
+  #manual-standalone-btn.running .spinner { display: block; }
+  #run-btn .spinner {
+    width: 14px; height: 14px;
+    border: 2px solid rgba(255,255,255,.3);
+    border-top-color: #fff;
+    border-radius: 50%;
+    animation: spin .7s linear infinite;
+    display: none;
+  }
+  #run-btn.running .spinner { display: block; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes errorPulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(248,81,73,0); }
+    50%       { box-shadow: 0 0 8px 2px rgba(248,81,73,.45); }
+  }
+  #progress-fill.has-errors { animation: errorPulse 1.6s ease-in-out infinite; }
+
+  /* ── Right split ── */
+  .right-col {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border-right: none;
+  }
+
+  /* ── Tab bar ── */
+  .tab-bar {
+    display: flex;
+    align-items: stretch;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface2);
+    flex-shrink: 0;
+  }
+  .tab-btn {
+    padding: 9px 18px;
+    font-size: 12px; font-weight: 600;
+    color: var(--muted);
+    background: none; border: none;
+    border-bottom: 2px solid transparent;
+    cursor: pointer; transition: all .15s;
+    display: flex; align-items: center; gap: 7px;
+    margin-bottom: -1px;
+  }
+  .tab-btn:hover { color: var(--text); }
+  .tab-btn.active { color: var(--text); border-bottom-color: var(--accent); }
+  .tab-badge {
+    font-size: 10px; font-weight: 700;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px; padding: 1px 6px;
+    color: var(--muted); min-width: 20px; text-align: center;
+  }
+  .tab-btn.active .tab-badge { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+  /* ── Tab panels ── */
+  .tab-content { flex: 1; display: flex; flex-direction: column; overflow: hidden; min-height: 0; }
+  .tab-panel { display: none; flex: 1; flex-direction: column; overflow: hidden; min-height: 0; }
+  .tab-panel.active { display: flex; }
+
+  /* ── Gallery toolbar (filter + search) ── */
+  .gallery-toolbar {
+    display: flex; align-items: center; gap: 10px;
+    padding: 8px 14px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface2);
+    flex-shrink: 0;
+    flex-wrap: wrap;
+  }
+  #filter-search {
+    flex: 1; min-width: 140px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--text);
+    font-size: 12px; padding: 5px 10px;
+    outline: none; transition: border-color .15s;
+  }
+  #filter-search:focus { border-color: var(--accent); }
+  #filter-search::placeholder { color: var(--muted); }
+  .filter-btns { display: flex; gap: 4px; flex-wrap: wrap; }
+  .filter-btn {
+    font-size: 11px; padding: 4px 9px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 5px; color: var(--muted);
+    cursor: pointer; transition: all .15s;
+    display: flex; align-items: center; gap: 4px;
+    white-space: nowrap;
+  }
+  .filter-btn:hover { color: var(--text); border-color: var(--muted); }
+  .filter-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .filter-btn.active.ok     { background: var(--green); border-color: var(--green); }
+  .filter-btn.active.skip   { background: var(--cyan);  border-color: var(--cyan); color: #000; }
+  .filter-btn.active.error  { background: var(--red);   border-color: var(--red); }
+  .filter-btn.active.manual { background: var(--orange); border-color: var(--orange); }
+  .filter-count {
+    font-size: 10px; font-weight: 700;
+    background: rgba(255,255,255,.15);
+    border-radius: 8px; padding: 0 5px; min-width: 16px; text-align: center;
+  }
+  .filter-btn:not(.active) .filter-count { background: var(--surface2); color: var(--muted); }
+
+  /* ── Results panel (card grid) ── */
+  #gallery {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 14px;
+    align-content: start;
+    background: var(--bg);
+  }
+  .gallery-ph {
+    grid-column: 1 / -1;
+    color: var(--muted); font-size: 13px;
+    text-align: center; padding: 40px 20px;
+  }
+  .card-hidden { display: none !important; }
+
+  /* ── Log panel ── */
+  .log-toolbar {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 7px 16px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface2);
+    flex-shrink: 0;
+  }
+  .log-toolbar span { font-size: 11px; color: var(--muted); }
+  #clear-btn {
+    background: none; border: 1px solid var(--border);
+    color: var(--muted); font-size: 11px;
+    padding: 2px 8px; border-radius: 4px;
+    cursor: pointer; transition: all .15s;
+  }
+  #clear-btn:hover { color: var(--text); border-color: var(--muted); }
+  #log {
+    flex: 1;
+    background: #010409;
+    overflow-y: auto;
+    padding: 12px 16px;
+    font-family: "JetBrains Mono", "Fira Code", monospace;
+    font-size: 11.5px;
+    line-height: 1.7;
+  }
+  .log-entry { display: flex; gap: 10px; white-space: pre-wrap; word-break: break-all; }
+  .log-entry .ts  { color: #3d444d; flex-shrink: 0; user-select: none; }
+  .log-entry .msg { flex: 1; }
+  .log-entry.info   .msg { color: #8b949e; }
+  .log-entry.pass   .msg { color: var(--green); }
+  .log-entry.fail   .msg { color: var(--red); }
+  .log-entry.tool   .msg { color: var(--cyan); }
+  .log-entry.warn   .msg { color: var(--yellow); }
+  .log-entry.run    .msg { color: var(--purple); }
+  .log-entry.done-ok   .msg { color: var(--green); font-weight: bold; }
+  .log-entry.done-fail .msg { color: var(--red);   font-weight: bold; }
+  .log-ph { color: #3d444d; font-size: 13px; padding: 20px; text-align: center; }
+
+  .card {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    transition: transform .15s, border-color .15s;
+    cursor: pointer;
+  }
+  .card:hover { transform: translateY(-2px); border-color: var(--accent); }
+  .card.card-error { border-color: rgba(248,81,73,.4); cursor: default; }
+  .card.card-error:hover { transform: none; border-color: var(--red); }
+  .card-thumb {
+    width: 100%; height: 200px;
+    object-fit: cover; display: block;
+    background: var(--surface);
+  }
+  .card-thumb-placeholder {
+    width: 100%; height: 200px;
+    background: var(--surface);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 28px;
+  }
+  .card-body {
+    padding: 9px 10px;
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  .card-name {
+    font-size: 12px; font-weight: 600;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .card-error-msg {
+    font-size: 11px; color: var(--red);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .card-actions { display: flex; gap: 5px; flex-wrap: wrap; }
+  .card-btn {
+    font-size: 11px; padding: 3px 9px;
+    border-radius: 4px; text-decoration: none;
+    border: 1px solid var(--border);
+    color: var(--text); background: var(--surface);
+    cursor: pointer; transition: all .15s; white-space: nowrap;
+  }
+  .card-btn:hover { color: var(--accent); border-color: var(--accent); }
+  .card-btn.gif { color: var(--purple); border-color: rgba(188,140,255,.4); }
+  .card-btn.gif:hover { border-color: var(--purple); }
+
+  /* ── Lightbox ── */
+  #lightbox {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,.88);
+    display: none; align-items: center; justify-content: center;
+    z-index: 200;
+  }
+  #lightbox.open { display: flex; }
+  #lb-img {
+    max-width: 90vw; max-height: 88vh;
+    border-radius: var(--radius);
+    box-shadow: 0 0 60px rgba(0,0,0,.9);
+  }
+  .lb-close {
+    position: absolute; top: 14px; right: 18px;
+    font-size: 26px; color: #fff; cursor: pointer; line-height: 1;
+  }
+  .lb-label {
+    position: absolute; bottom: 18px;
+    background: rgba(0,0,0,.72); color: #fff;
+    font-size: 12px; padding: 5px 14px; border-radius: 20px;
+  }
+
+  /* ── HTML Preview Modal ── */
+  #html-modal {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,.7);
+    display: none; align-items: stretch; justify-content: center;
+    z-index: 300;
+    padding: 24px;
+  }
+  #html-modal.open { display: flex; }
+  .html-modal-inner {
+    display: flex;
+    flex-direction: column;
+    width: 100%; max-width: 1100px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    box-shadow: 0 20px 60px rgba(0,0,0,.8);
+  }
+  .html-modal-bar {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 14px;
+    background: var(--surface2);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  .html-modal-bar .site-id {
+    font-size: 13px; font-weight: 600; flex: 1;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .html-modal-bar .bar-url {
+    font-size: 11px; color: var(--muted);
+    font-family: "JetBrains Mono", monospace;
+    flex: 2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .html-modal-bar .bar-btn {
+    background: none; border: 1px solid var(--border);
+    color: var(--muted); font-size: 11px;
+    padding: 3px 10px; border-radius: 4px;
+    cursor: pointer; text-decoration: none;
+    transition: all .15s; white-space: nowrap; flex-shrink: 0;
+  }
+  .html-modal-bar .bar-btn:hover { color: var(--accent); border-color: var(--accent); }
+  .html-modal-bar .bar-btn.close-btn:hover { color: var(--red); border-color: var(--red); }
+  #html-iframe {
+    flex: 1;
+    border: none;
+    background: #fff;
+  }
+  .iframe-loading {
+    flex: 1;
+    display: flex; align-items: center; justify-content: center;
+    flex-direction: column; gap: 10px;
+    color: var(--muted); font-size: 13px;
+    background: var(--bg);
+  }
+  .iframe-spinner {
+    width: 28px; height: 28px;
+    border: 3px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin .8s linear infinite;
+  }
+
+  /* ── Manual Required Panel ── */
+  #manual-wrap {
+    flex-shrink: 0;
+    border-top: 1px solid var(--border);
+    background: var(--surface);
+    display: none;
+    flex-direction: column;
+    max-height: 350px;
+    transition: max-height .25s ease;
+  }
+  #manual-wrap.visible { display: flex; }
+  #manual-wrap.collapsed { max-height: 42px; }
+  #manual-wrap.collapsed #manual-list { display: none; }
+  .manual-head {
+    font-size: 10px; font-weight: 700;
+    text-transform: uppercase; letter-spacing: 1px;
+    padding: 10px 14px 10px 18px;
+    border-bottom: 1px solid rgba(248,81,73,.2);
+    background: rgba(248,81,73,.08);
+    display: flex; align-items: center; justify-content: space-between;
+    flex-shrink: 0; gap: 8px;
+  }
+  .manual-head-left { display: flex; align-items: center; gap: 8px; color: var(--red); flex: 1; }
+  #manual-count {
+    font-size: 11px; font-weight: 700;
+    background: rgba(248,81,73,.15);
+    border: 1px solid rgba(248,81,73,.3);
+    border-radius: 10px; padding: 1px 7px;
+    color: var(--red);
+  }
+  .manual-actions { display: flex; gap: 5px; align-items: center; }
+  .manual-copy-btn {
+    background: none; border: 1px solid rgba(248,81,73,.3);
+    color: var(--red); font-size: 11px;
+    padding: 2px 8px; border-radius: 4px;
+    cursor: pointer; transition: all .15s;
+  }
+  .manual-copy-btn:hover { background: rgba(248,81,73,.1); }
+  .manual-collapse-btn {
+    background: none; border: 1px solid rgba(248,81,73,.2);
+    color: var(--muted); font-size: 13px; line-height: 1;
+    padding: 1px 6px; border-radius: 4px;
+    cursor: pointer; transition: all .15s; flex-shrink: 0;
+  }
+  .manual-collapse-btn:hover { color: var(--text); border-color: var(--muted); }
+  #manual-list {
+    overflow-y: auto; flex: 1;
+    padding: 8px 16px;
+    display: flex; flex-direction: column; gap: 4px;
+  }
+  .manual-row {
+    display: grid;
+    grid-template-columns: 200px 1fr;
+    gap: 10px;
+    align-items: center;
+    padding: 5px 8px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    font-size: 11px;
+  }
+  .manual-row .m-shop { font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .manual-row .m-reason { color: var(--red); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* ── Keyboard shortcuts modal ── */
+  #shortcuts-modal {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,.6);
+    display: none; align-items: center; justify-content: center;
+    z-index: 400;
+  }
+  #shortcuts-modal.open { display: flex; }
+  .shortcuts-inner {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    width: 360px;
+    box-shadow: 0 20px 60px rgba(0,0,0,.8);
+    overflow: hidden;
+  }
+  .shortcuts-head {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 12px 16px;
+    background: var(--surface2);
+    border-bottom: 1px solid var(--border);
+    font-size: 13px; font-weight: 600;
+  }
+  .shortcuts-head button {
+    background: none; border: none; color: var(--muted);
+    font-size: 16px; cursor: pointer; line-height: 1;
+    transition: color .15s;
+  }
+  .shortcuts-head button:hover { color: var(--red); }
+  .shortcuts-body { padding: 12px 16px; display: flex; flex-direction: column; gap: 6px; }
+  .shortcut-row {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 5px 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 12px; color: var(--muted);
+  }
+  .shortcut-row:last-child { border-bottom: none; }
+  .shortcut-row span { color: var(--text); }
+  kbd {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 2px 7px;
+    font-size: 11px; font-family: monospace;
+    color: var(--text);
+  }
+
+  /* ── Card manual badge ── */
+  .card-manual-badge {
+    font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px;
+    background: rgba(248,81,73,.15); color: var(--red);
+    border: 1px solid rgba(248,81,73,.3);
+    border-radius: 3px; padding: 1px 5px;
+    display: inline-block; margin-top: 2px;
+  }
+
+  /* ── Report ready banner ── */
+  #report-banner {
+    display: none;
+    align-items: center; gap: 10px;
+    padding: 9px 16px;
+    background: rgba(63,185,80,.12);
+    border-top: 1px solid rgba(63,185,80,.3);
+    flex-shrink: 0;
+  }
+  #report-banner.visible { display: flex; }
+  #report-banner span { font-size: 12px; color: var(--green); flex: 1; font-weight: 600; }
+  #report-banner a {
+    font-size: 12px; font-weight: 700;
+    background: var(--green); color: #fff;
+    border: none; border-radius: 5px;
+    padding: 5px 14px; text-decoration: none;
+    cursor: pointer; white-space: nowrap;
+    transition: filter .15s;
+  }
+  #report-banner a:hover { filter: brightness(1.1); }
+  #report-banner button {
+    background: none; border: none; color: var(--muted);
+    font-size: 14px; cursor: pointer; line-height: 1;
+    padding: 0 2px; transition: color .15s;
+  }
+  #report-banner button:hover { color: var(--text); }
+
+  /* ── Scrollbar ── */
+  ::-webkit-scrollbar { width: 5px; height: 5px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<header>
+  <div class="logo">📸</div>
+  <div>
+    <h1>Shopping Agent Screenshot Tool</h1>
+    <div class="sub">Shopping Agent · Chat Screenshot API</div>
+  </div>
+  <div class="header-badge">by Young Min Kim</div>
+</header>
+
+<!-- Layout -->
+<div class="layout">
+
+  <!-- LEFT: Config panel -->
+  <div class="panel">
+    <div class="panel-head">Sites &amp; Options</div>
+    <div class="panel-body">
+
+      <!-- Shop IDs input -->
+      <div class="section-label">Shop IDs</div>
+      <textarea id="shop-input"
+        placeholder="One shop ID per line:&#10;sample-store.example&#10;sample-store.example"
+        oninput="parseShops()" rows="8"></textarea>
+
+      <div class="count-bar">
+        <span><strong id="shop-count">0</strong> shops loaded</span>
+        <button onclick="clearShops()">Clear</button>
+      </div>
+
+      <!-- API Options -->
+      <div class="section-label">API Options</div>
+
+      <!-- autoQuery -->
+      <div class="opt-row">
+        <div class="opt-info">
+          <div class="opt-name">
+            autoQuery
+            <span class="badge badge-default">default ON</span>
+          </div>
+          <div class="opt-desc">Auto-open chat with localized query (detects language from &lt;html lang&gt;). OFF = click suggestion chip.</div>
+        </div>
+        <label class="toggle">
+          <input type="checkbox" id="opt-autoQuery" checked>
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <!-- forceRefresh -->
+      <div class="opt-row">
+        <div class="opt-info">
+          <div class="opt-name" id="forceRefresh-label">
+            forceRefresh
+          </div>
+          <div class="opt-desc">Bypass 24-hour response cache. Runs a fresh browser session.</div>
+        </div>
+        <label class="toggle">
+          <input type="checkbox" id="opt-forceRefresh">
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <!-- screenshot -->
+      <div class="opt-row">
+        <div class="opt-info">
+          <div class="opt-name">
+            screenshot
+            <span class="badge badge-default">default ON</span>
+          </div>
+          <div class="opt-desc">Include screenshot in response. OFF = metadata only (smaller payload).</div>
+        </div>
+        <label class="toggle">
+          <input type="checkbox" id="opt-screenshot" checked>
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <!-- emailAssets -->
+      <div class="opt-row">
+        <div class="opt-info">
+          <div class="opt-name">
+            emailAssets
+            <span class="badge badge-implies">implies forceRefresh</span>
+          </div>
+          <div class="opt-desc">Upload PNG + GIF to email storage for Shopping Agent email pipeline.</div>
+        </div>
+        <label class="toggle">
+          <input type="checkbox" id="opt-emailAssets" checked onchange="syncEmailAssets()">
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <!-- headless -->
+      <div class="opt-row">
+        <div class="opt-info">
+          <div class="opt-name">
+            headless
+            <span class="badge badge-default">default ON</span>
+          </div>
+          <div class="opt-desc">Run Chromium headless on the server. OFF = visible window (server-side debug only).</div>
+        </div>
+        <label class="toggle">
+          <input type="checkbox" id="opt-headless" checked>
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <!-- device -->
+      <div class="opt-row">
+        <div class="opt-info">
+          <div class="opt-name">device</div>
+          <div class="opt-desc">Viewport preset for the browser session.</div>
+        </div>
+        <div class="btn-group">
+          <button class="active" data-device="desktop" onclick="setDevice(this)">Desktop</button>
+          <button data-device="phone" onclick="setDevice(this)">Phone</button>
+        </div>
+      </div>
+
+      <!-- Auto Fallback -->
+      <div class="opt-row">
+        <div class="opt-info">
+          <div class="opt-name">
+            Auto Manual Fallback
+            <span class="badge badge-default">default ON</span>
+          </div>
+          <div class="opt-desc">After API job finishes, automatically run Playwright capture for any failed sites.</div>
+        </div>
+        <label class="toggle">
+          <input type="checkbox" id="opt-autoFallback" checked>
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <!-- Concurrency -->
+      <div class="section-label" style="margin-top:14px">Concurrency</div>
+      <div class="concurrency-row">
+        <label for="concurrency">Parallel API calls</label>
+        <span class="hint">1 – 8</span>
+        <input type="number" id="concurrency" value="4" min="1" max="8" />
+      </div>
+
+    </div><!-- end panel-body -->
+
+    <!-- Sticky footer: Run + Progress always visible -->
+    <div class="panel-footer">
+      <button id="run-btn" onclick="runJob()" disabled>
+        <div class="spinner"></div>
+        <span id="run-label">▶  Run Screenshots</span>
+      </button>
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-top:8px;margin-bottom:2px;padding:0 2px;">
+        <span style="font-size:12px;color:var(--muted);">Manual headless</span>
+        <label class="toggle" title="Run Playwright headless (no browser window)">
+          <input type="checkbox" id="opt-manualHeadless" checked>
+          <span class="slider"></span>
+        </label>
+      </div>
+      <button id="manual-standalone-btn" onclick="runManualCaptureStandalone()" disabled
+        title="Skip API — run Playwright capture directly for all shops in the list">
+        <div class="spinner" style="width:13px;height:13px;border:2px solid rgba(240,136,62,.3);border-top-color:var(--orange);border-radius:50%;animation:spin .7s linear infinite;"></div>
+        <span id="manual-standalone-label">⚡  Manual Capture (no API)</span>
+      </button>
+      <button id="reset-btn" onclick="resetServer()"
+        style="display:none;width:100%;padding:8px;margin-top:6px;background:none;
+               border:1px solid var(--red);border-radius:var(--radius);color:var(--red);
+               font-size:13px;font-weight:600;cursor:pointer;">
+        ✕  Reset Stuck Job
+      </button>
+      <div id="progress-wrap">
+        <div id="progress-track"><div id="progress-fill"></div></div>
+        <div class="progress-meta">
+          <span id="progress-text">Starting…</span>
+          <span id="progress-pct">0%</span>
+        </div>
+        <div id="progress-errors"></div>
+      </div>
+    </div>
+
+  </div><!-- end panel -->
+
+  <!-- RIGHT: tabs + manual panel -->
+  <div class="right-col">
+
+    <!-- Tab bar -->
+    <div class="tab-bar">
+      <button class="tab-btn active" id="tab-results-btn" onclick="switchTab('results')">
+        Results <span class="tab-badge" id="gallery-count">0</span>
+      </button>
+      <button class="tab-btn" id="tab-log-btn" onclick="switchTab('log')"
+        style="font-size:11px;font-weight:500;padding:9px 14px;">
+        Log <span class="tab-badge" id="log-badge" style="font-size:10px;">0</span>
+      </button>
+      <div style="flex:1"></div>
+      <button onclick="loadResults()"
+        style="background:none;border:none;color:var(--muted);font-size:11px;cursor:pointer;padding:0 10px">
+        ⟳
+      </button>
+      <button onclick="openShortcuts()"
+        title="Keyboard shortcuts (?)"
+        style="background:none;border:none;color:var(--muted);font-size:13px;cursor:pointer;padding:0 14px 0 4px">
+        ?
+      </button>
+    </div>
+
+    <!-- Tab content area -->
+    <div class="tab-content">
+
+      <!-- Results tab -->
+      <div class="tab-panel active" id="tab-results">
+        <!-- Filter + search toolbar -->
+        <div class="gallery-toolbar">
+          <input type="text" id="filter-search" placeholder="🔍  Search sites…" oninput="applyFilter()" />
+          <div class="filter-btns">
+            <button class="filter-btn active" data-filter="all" onclick="setFilter(this)">All <span class="filter-count" id="fcount-all">0</span></button>
+            <button class="filter-btn ok" data-filter="ok" onclick="setFilter(this)">✔ Success <span class="filter-count" id="fcount-ok">0</span></button>
+            <button class="filter-btn skip" data-filter="skip" onclick="setFilter(this)">⏭ Skipped <span class="filter-count" id="fcount-skip">0</span></button>
+            <button class="filter-btn error" data-filter="error" onclick="setFilter(this)">✖ Failed <span class="filter-count" id="fcount-error">0</span></button>
+            <button class="filter-btn manual" data-filter="manual" onclick="setFilter(this)">⚠ Manual <span class="filter-count" id="fcount-manual">0</span></button>
+          </div>
+        </div>
+        <div id="gallery"><p class="gallery-ph">Results will appear here as each site completes…</p></div>
+      </div>
+
+      <!-- Log tab -->
+      <div class="tab-panel" id="tab-log">
+        <div class="log-toolbar">
+          <span id="log-status">Waiting for job…</span>
+          <button id="clear-btn" onclick="clearLog()">Clear</button>
+        </div>
+        <div id="log"><p class="log-ph">Logs will appear here when a job starts…</p></div>
+      </div>
+
+    </div>
+
+    <!-- Report Ready Banner -->
+    <div id="report-banner">
+      <span>✔ Report ready</span>
+      <a id="report-link" href="/report" target="_blank" rel="noopener">📊 Open Report</a>
+      <button onclick="document.getElementById('report-banner').classList.remove('visible')" title="Dismiss">✕</button>
+    </div>
+
+    <!-- Manual Required Panel -->
+    <div id="manual-wrap">
+      <div class="manual-head">
+        <div class="manual-head-left">
+          ⚠ Manual Required <span id="manual-count">0</span>
+        </div>
+        <div class="manual-actions">
+          <button class="manual-copy-btn" onclick="copyManualList()">⎘ Copy List</button>
+          <button class="manual-copy-btn" onclick="copyManualIds()"
+            style="border-color:rgba(248,81,73,.2);">⎘ IDs</button>
+          <button class="manual-copy-btn" id="manual-run-btn" onclick="runManualCapture()"
+            style="background:rgba(248,81,73,.12);font-weight:700;">
+            ▶ Run Manual Capture
+          </button>
+          <button class="manual-collapse-btn" id="manual-collapse-btn" onclick="toggleManualPanel()" title="Collapse">▼</button>
+        </div>
+      </div>
+      <div id="manual-list"></div>
+    </div>
+
+  </div>
+</div>
+
+<!-- Lightbox -->
+<div id="lightbox" onclick="closeLightbox()">
+  <div class="lb-close" onclick="closeLightbox()">✕</div>
+  <img id="lb-img" src="" alt="" />
+  <div class="lb-label" id="lb-label"></div>
+</div>
+
+<!-- Keyboard Shortcuts Modal -->
+<div id="shortcuts-modal" onclick="if(event.target===this)closeShortcuts()">
+  <div class="shortcuts-inner">
+    <div class="shortcuts-head">
+      <span>Keyboard Shortcuts</span>
+      <button onclick="closeShortcuts()">✕</button>
+    </div>
+    <div class="shortcuts-body">
+      <div class="shortcut-row"><span>Run screenshots</span><kbd>Shift + R</kbd></div>
+      <div class="shortcut-row"><span>Switch to Results tab</span><kbd>Ctrl + 1</kbd></div>
+      <div class="shortcut-row"><span>Switch to Log tab</span><kbd>Ctrl + 2</kbd></div>
+      <div class="shortcut-row"><span>Focus site search</span><kbd>/</kbd></div>
+      <div class="shortcut-row"><span>Clear log</span><kbd>Ctrl + K</kbd></div>
+      <div class="shortcut-row"><span>Close modals</span><kbd>Esc</kbd></div>
+      <div class="shortcut-row"><span>Show this help</span><kbd>?</kbd></div>
+    </div>
+  </div>
+</div>
+
+<!-- HTML Preview Modal -->
+<div id="html-modal">
+  <div class="html-modal-inner">
+    <div class="html-modal-bar">
+      <span class="site-id" id="html-modal-title"></span>
+      <span class="bar-url" id="html-modal-url"></span>
+      <a  class="bar-btn" id="html-modal-open" href="#" target="_blank" rel="noopener">↗ Open in tab</a>
+      <button class="bar-btn close-btn" onclick="closeHtmlModal()">✕ Close</button>
+    </div>
+    <div id="html-iframe-wrap" style="flex:1;display:flex;flex-direction:column;">
+      <div class="iframe-loading" id="iframe-loading">
+        <div class="iframe-spinner"></div>
+        <span>Loading HTML report…</span>
+      </div>
+      <iframe id="html-iframe" style="display:none" onload="iframeLoaded()"></iframe>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── Default shop list ─────────────────────────────────────────────────────────
+const DEFAULT_SHOPS = [];
+
+// ── State ─────────────────────────────────────────────────────────────────────
+let shops         = [];
+let device        = "desktop";
+let evtSrc        = null;
+let logReady      = false;
+let logCount      = 0;
+let jobDone       = 0;
+let jobTotal      = 0;
+let jobErrors     = 0;
+let manualSites   = []; // { shopId, reason }
+let activeFilter  = "all"; // all | ok | skip | error | manual
+let filterCounts  = { all: 0, ok: 0, skip: 0, error: 0, manual: 0 };
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+window.addEventListener("DOMContentLoaded", () => {
+  document.getElementById("shop-input").value = DEFAULT_SHOPS.join("\n");
+  parseShops();
+  syncEmailAssets();
+  connectSSE();
+  syncStatus();
+});
+
+// ── Shop ID parsing ───────────────────────────────────────────────────────────
+function parseShops() {
+  const raw = document.getElementById("shop-input").value;
+  shops = raw.split(/\r?\n/)
+    .map(l => l.trim().replace(/^https?:\/\//i, "").replace(/\/$/, ""))
+    .filter(l => l && !l.startsWith("#") && l.includes("."));
+  document.getElementById("shop-count").textContent = shops.length;
+  document.getElementById("run-btn").disabled = shops.length === 0;
+  document.getElementById("manual-standalone-btn").disabled = shops.length === 0;
+}
+
+function clearShops() {
+  document.getElementById("shop-input").value = "";
+  parseShops();
+}
+
+// ── Options ───────────────────────────────────────────────────────────────────
+function setDevice(btn) {
+  document.querySelectorAll("[data-device]").forEach(b => b.classList.remove("active"));
+  btn.classList.add("active");
+  device = btn.dataset.device;
+}
+
+function syncEmailAssets() {
+  const emailOn = document.getElementById("opt-emailAssets").checked;
+  const frToggle = document.getElementById("opt-forceRefresh");
+  const frLabel  = document.getElementById("forceRefresh-label");
+  if (emailOn) {
+    frToggle.checked  = true;
+    frToggle.disabled = true;
+    frLabel.innerHTML = `forceRefresh <span class="badge badge-implies">auto ON</span>`;
+  } else {
+    frToggle.disabled = false;
+    frLabel.innerHTML = "forceRefresh";
+  }
+}
+
+function getOptions() {
+  return {
+    autoQuery:    document.getElementById("opt-autoQuery").checked,
+    forceRefresh: document.getElementById("opt-forceRefresh").checked,
+    screenshot:   document.getElementById("opt-screenshot").checked,
+    emailAssets:  document.getElementById("opt-emailAssets").checked,
+    headless:     document.getElementById("opt-headless").checked,
+    device,
+  };
+}
+
+// ── Tab switching ─────────────────────────────────────────────────────────────
+let activeTab = "results";
+
+function switchTab(name) {
+  activeTab = name;
+  document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+  document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
+  document.getElementById(`tab-${name}-btn`).classList.add("active");
+  document.getElementById(`tab-${name}`).classList.add("active");
+  // Clear log badge when switching to log tab
+  if (name === "log") {
+    document.getElementById("log-badge").style.background = "";
+    document.getElementById("log-badge").style.borderColor = "";
+    document.getElementById("log-badge").style.color = "";
+  }
+}
+
+// ── Log ───────────────────────────────────────────────────────────────────────
+const logEl     = document.getElementById("log");
+const logStatus = document.getElementById("log-status");
+
+function ts() { return new Date().toTimeString().slice(0, 8); }
+
+function logLine(text, cls = "info") {
+  if (!logReady) { logEl.innerHTML = ""; logReady = true; }
+  const row  = document.createElement("div");
+  row.className = `log-entry ${cls}`;
+  row.innerHTML = `<span class="ts">${ts()}</span><span class="msg">${esc(text)}</span>`;
+  logEl.appendChild(row);
+  logEl.scrollTop = logEl.scrollHeight;
+  logCount++;
+  logStatus.textContent = `${logCount} line${logCount !== 1 ? "s" : ""}`;
+  // Update log badge; only highlight on error/warn/fail lines
+  const badge = document.getElementById("log-badge");
+  badge.textContent = logCount;
+  if (activeTab !== "log" && (cls === "fail" || cls === "warn" || cls === "done-fail")) {
+    badge.style.background  = "rgba(248,81,73,.25)";
+    badge.style.borderColor = "var(--red)";
+    badge.style.color       = "var(--red)";
+  }
+}
+
+function clearLog() {
+  logEl.innerHTML = '<p class="log-ph">Logs cleared.</p>';
+  logReady = false; logCount = 0;
+  logStatus.textContent = "Waiting for job…";
+  const badge = document.getElementById("log-badge");
+  badge.textContent = "0";
+  badge.style.background = badge.style.borderColor = badge.style.color = "";
+}
+
+function classifyLine(line) {
+  if (/\[Tool\]/i.test(line))             return "tool";
+  if (/\[→\]/i.test(line))               return "run";
+  if (/✔|PASS/i.test(line))              return "pass";
+  if (/✖|error|fail/i.test(line))        return "fail";
+  if (/warning/i.test(line))             return "warn";
+  return "info";
+}
+
+// ── Progress ──────────────────────────────────────────────────────────────────
+function updateProgress(done, total, error = false) {
+  const wrap   = document.getElementById("progress-wrap");
+  const fill   = document.getElementById("progress-fill");
+  const text   = document.getElementById("progress-text");
+  const pct    = document.getElementById("progress-pct");
+  const errEl  = document.getElementById("progress-errors");
+  const p      = total > 0 ? Math.round((done / total) * 100) : 0;
+  wrap.classList.add("visible");
+  fill.style.width = `${p}%`;
+  fill.classList.toggle("error", error && done >= total);
+  fill.classList.toggle("has-errors", jobErrors > 0 && done < total);
+  text.textContent = done >= total && total > 0
+    ? (error ? "Finished with errors" : "All done!")
+    : `Site ${done} of ${total}…`;
+  pct.textContent = `${p}%`;
+  if (jobErrors > 0) {
+    errEl.textContent = `${jobErrors} failure${jobErrors !== 1 ? "s" : ""} so far`;
+    errEl.classList.add("visible");
+  } else {
+    errEl.classList.remove("visible");
+  }
+}
+
+// ── Server state sync on load/reconnect ───────────────────────────────────────
+async function syncStatus() {
+  try {
+    const res  = await fetch("/status");
+    const data = await res.json();
+    if (data.running) {
+      // Job was running when we loaded — show stuck state, reveal reset button
+      setRunning(true);
+      document.getElementById("reset-btn").style.display = "block";
+      logLine("[Tool] Server has an active job (or stuck). Use Reset if it's unresponsive.", "warn");
+    } else {
+      document.getElementById("reset-btn").style.display = "none";
+      await loadResults();
+    }
+  } catch { /* server not ready yet */ }
+}
+
+async function resetServer() {
+  try {
+    await fetch("/reset", { method: "POST" });
+    setRunning(false);
+    document.getElementById("reset-btn").style.display = "none";
+    clearLog();
+    clearGallery();
+    logLine("[Tool] Reset complete — ready for a new job.", "tool");
+  } catch (e) {
+    logLine(`[Tool] Reset failed: ${e.message}`, "fail");
+  }
+}
+
+// ── SSE ───────────────────────────────────────────────────────────────────────
+function connectSSE() {
+  if (evtSrc) evtSrc.close();
+  evtSrc = new EventSource("/events");
+  evtSrc.onmessage = e => {
+    const d = JSON.parse(e.data);
+    if (d.connected) return;
+    if (d.line) logLine(d.line, classifyLine(d.line));
+
+    // Real-time card update
+    if (d.result) {
+      if (!d.result.ok && !d.result.skipped) jobErrors++;
+      addOrUpdateCard(d.result);
+    }
+
+    // Progress
+    if (d.progress) {
+      jobDone = d.progress.done;
+      updateProgress(jobDone, jobTotal, false);
+      document.getElementById("run-label").textContent =
+        `Running… (${jobDone}/${jobTotal})`;
+    }
+
+    if (d.done) {
+      setRunning(false);
+      document.getElementById("reset-btn").style.display = "none";
+      updateProgress(jobTotal, jobTotal, !d.success);
+      logLine(
+        d.success ? "✔  All done!" : `✖  Finished with errors — ${d.summary?.failed ?? "?"} failed`,
+        d.success ? "done-ok" : "done-fail",
+      );
+      logStatus.textContent = `Done — ${logCount} lines`;
+
+      // Auto fallback — trigger Playwright for any failed sites
+      const autoFallback = document.getElementById("opt-autoFallback").checked;
+      if (autoFallback && manualSites.length > 0) {
+        logLine(`[Auto] ${manualSites.length} failure(s) detected — starting manual capture automatically…`, "tool");
+        runManualCapture();
+      } else if (manualSites.length === 0) {
+        logLine("[Auto] All sites captured by API — report ready.", "pass");
+        showReportBanner("/report");
+      }
+    }
+
+    // Manual result — update gallery card with success/failure reason
+    if (d.manualResult) {
+      const r   = d.manualResult;
+      const el  = document.getElementById(`card-${CSS.escape(r.shopId)}`);
+      if (el) {
+        if (r.success) {
+          const imgSrc = `/screenshot/${encodeURIComponent(r.shopId.replace(/\.myshopify\.com$/, ""))}`;
+          el.className        = "card";
+          el.dataset.status   = "manual";
+          el.onclick          = null;
+          el.innerHTML = `
+            <img class="card-thumb" src="${esc(imgSrc)}" alt="${esc(r.shopId)}" loading="lazy"
+              onclick="openLightbox('${esc(imgSrc)}','${esc(r.shopId)}')" />
+            <div class="card-body">
+              <div class="card-name">${esc(r.shopId)}</div>
+              <span class="card-manual-badge" style="background:rgba(63,185,80,.12);color:#3fb950;border-color:rgba(63,185,80,.3)">✔ Manual Captured</span>
+              <div class="card-actions">
+                <button class="card-btn" onclick="openLightbox('${esc(imgSrc)}','${esc(r.shopId)}')">🖼 PNG</button>
+                <a class="card-btn" href="${esc(imgSrc)}" download="${esc(r.shopId)}.png">↓ Save</a>
+              </div>
+            </div>`;
+          // Update filter counts: error→manual
+          filterCounts.error = Math.max(0, (filterCounts.error || 0) - 1);
+          filterCounts.manual = (filterCounts.manual || 0) + 1;
+          updateFilterCounts();
+          manualSites = manualSites.filter(s => s.shopId !== r.shopId);
+          renderManualPanel();
+        } else if (r.reason) {
+          const reasonEl = el.querySelector(".card-error-msg");
+          if (reasonEl) reasonEl.textContent = r.reason;
+          const ms = manualSites.find(s => s.shopId === r.shopId);
+          if (ms) { ms.reason = r.reason; renderManualPanel(); }
+        }
+      }
+      applyFilter();
+    }
+
+    if (d.manualDone) {
+      const btn = document.getElementById("manual-run-btn");
+      if (btn) { btn.disabled = false; btn.textContent = "▶ Run Manual Capture"; }
+      const sbBtn = document.getElementById("manual-standalone-btn");
+      const sbLbl = document.getElementById("manual-standalone-label");
+      sbBtn.disabled = shops.length === 0;
+      sbBtn.classList.remove("running");
+      sbLbl.textContent = "⚡  Manual Capture (no API)";
+      logLine(
+        d.manualSuccess ? "✔  Manual captures complete — check Desktop folder." : "✖  Manual capture finished with errors.",
+        d.manualSuccess ? "done-ok" : "done-fail",
+      );
+    }
+
+    if (d.reportReady) {
+      logLine(`[Report] Run report is ready.`, "tool");
+      showReportBanner(d.reportReady);
+    }
+  };
+  evtSrc.onerror = () => setTimeout(connectSSE, 2000);
+}
+
+// ── Run ───────────────────────────────────────────────────────────────────────
+function setRunning(running) {
+  const btn = document.getElementById("run-btn");
+  const lbl = document.getElementById("run-label");
+  btn.disabled = running || shops.length === 0;
+  btn.classList.toggle("running", running);
+  lbl.textContent = running ? `Running… (0/${shops.length})` : "▶  Run Screenshots";
+}
+
+async function runJob() {
+  if (!shops.length) return;
+  logReady = false; logCount = 0;
+  jobTotal = shops.length; jobDone = 0; jobErrors = 0;
+  clearGallery();
+
+  const opts = getOptions();
+  logLine(`[Tool] ${shops.length} site(s) · emailAssets=${opts.emailAssets} · device=${opts.device} · autoQuery=${opts.autoQuery}`, "tool");
+  setRunning(true);
+  updateProgress(0, jobTotal);
+
+  const concurrency = parseInt(document.getElementById("concurrency").value, 10) || 4;
+
+  try {
+    const res  = await fetch("/run", {
+      method:  "POST",
+      headers: { "Content-Type": "application/json" },
+      body:    JSON.stringify({ shopIds: shops, options: opts, concurrency }),
+    });
+    const data = await res.json();
+    if (!data.ok) {
+      logLine(`[Tool] Server error: ${data.error}`, "fail");
+      setRunning(false);
+    }
+  } catch (e) {
+    logLine(`[Tool] Network error: ${e.message}`, "fail");
+    setRunning(false);
+  }
+}
+
+// ── Gallery ───────────────────────────────────────────────────────────────────
+const galleryEl    = document.getElementById("gallery");
+const galleryCount = document.getElementById("gallery-count");
+let   cardCount    = 0;
+
+function clearGallery() {
+  galleryEl.innerHTML = '<p class="gallery-ph">Results will appear here as each site completes…</p>';
+  cardCount = 0;
+  galleryCount.textContent = "0";
+  manualSites = [];
+  filterCounts = { all: 0, ok: 0, skip: 0, error: 0, manual: 0 };
+  document.getElementById("manual-list").innerHTML = "";
+  document.getElementById("manual-count").textContent = "0";
+  document.getElementById("manual-wrap").classList.remove("visible");
+  document.getElementById("filter-search").value = "";
+  activeFilter = "all";
+  document.querySelectorAll(".filter-btn").forEach(b => b.classList.toggle("active", b.dataset.filter === "all"));
+  updateFilterCounts();
+}
+
+// ── Filter / search ───────────────────────────────────────────────────────────
+function setFilter(btn) {
+  activeFilter = btn.dataset.filter;
+  document.querySelectorAll(".filter-btn").forEach(b => b.classList.remove("active"));
+  btn.classList.add("active");
+  applyFilter();
+}
+
+function applyFilter() {
+  const query = (document.getElementById("filter-search").value || "").toLowerCase();
+  galleryEl.querySelectorAll(".card").forEach(card => {
+    const status = card.dataset.status ?? "ok";
+    const name   = (card.dataset.shopid ?? "").toLowerCase();
+    const matchFilter = activeFilter === "all" || status === activeFilter;
+    const matchSearch = !query || name.includes(query);
+    card.classList.toggle("card-hidden", !(matchFilter && matchSearch));
+  });
+}
+
+function updateFilterCounts() {
+  ["all","ok","skip","error","manual"].forEach(k => {
+    const el = document.getElementById(`fcount-${k}`);
+    if (el) el.textContent = filterCounts[k] ?? 0;
+  });
+}
+
+function bumpCount(status) {
+  filterCounts.all++;
+  if (filterCounts[status] !== undefined) filterCounts[status]++;
+  else filterCounts.error++;
+  updateFilterCounts();
+  galleryCount.textContent = filterCounts.all;
+}
+
+function addOrUpdateCard(result) {
+  const existing = document.getElementById(`card-${CSS.escape(result.shopId)}`);
+  const card = existing || document.createElement("div");
+  const isNew = !existing;
+  if (isNew) {
+    card.id            = `card-${result.shopId}`;
+    card.dataset.shopid = result.shopId;
+    const ph = galleryEl.querySelector(".gallery-ph");
+    if (ph) ph.remove();
+    galleryEl.appendChild(card);
+  }
+
+  const d             = result.data ?? {};
+  const screenshotUrl = d.screenshotUrl ?? d.screenshot_url ?? d.imageUrl ?? d.image_url ?? null;
+  const gifUrl        = d.videoGifUrl ?? d.gif_url ?? d.gifUrl ?? null;
+  const htmlUrl       = result.htmlUrl ?? "";
+
+  if (result.ok && result.skipped) {
+    card.className      = "card";
+    card.dataset.status = "skip";
+    card.onclick        = null;
+    card.innerHTML = `
+      <div class="card-thumb-placeholder" style="font-size:22px">⏭</div>
+      <div class="card-body">
+        <div class="card-name">${esc(result.shopId)}</div>
+        <span style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;
+          background:rgba(121,192,255,.12);color:var(--cyan);border:1px solid rgba(121,192,255,.25);
+          border-radius:3px;padding:2px 6px;display:inline-block;">
+          ⏭ Already Captured
+        </span>
+      </div>`;
+    if (isNew) bumpCount("skip");
+  } else if (result.ok) {
+    card.className      = "card";
+    card.dataset.status = "ok";
+    card.onclick        = htmlUrl ? () => openHtmlModal(htmlUrl, result.shopId) : null;
+    card.innerHTML = `
+      ${screenshotUrl
+        ? `<img class="card-thumb" src="${esc(screenshotUrl)}" alt="${esc(result.shopId)}" loading="lazy"
+             onclick="event.stopPropagation();openLightbox('${esc(screenshotUrl)}','${esc(result.shopId)}')" />`
+        : `<div class="card-thumb-placeholder">🌐</div>`
+      }
+      <div class="card-body">
+        <div class="card-name">${esc(result.shopId)}</div>
+        <div class="card-actions">
+          ${htmlUrl ? `<button class="card-btn" onclick="event.stopPropagation();openHtmlModal('${esc(htmlUrl)}','${esc(result.shopId)}')">⬜ HTML</button>` : ""}
+          ${screenshotUrl ? `<button class="card-btn" onclick="event.stopPropagation();openLightbox('${esc(screenshotUrl)}','${esc(result.shopId)}')">🖼 PNG</button>` : ""}
+          ${screenshotUrl ? `<a class="card-btn" href="${esc(screenshotUrl)}" download="${esc(result.shopId)}.png" onclick="event.stopPropagation()">↓ Save</a>` : ""}
+          ${gifUrl ? `<a class="card-btn gif" href="${esc(gifUrl)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">▶ GIF</a>` : ""}
+        </div>
+      </div>`;
+    if (isNew) bumpCount("ok");
+  } else {
+    const reason        = result.failReason ?? result.error ?? "Unknown error";
+    card.className      = "card card-error";
+    card.dataset.status = "error";
+    card.onclick        = null;
+    card.innerHTML = `
+      <div class="card-thumb-placeholder">✖</div>
+      <div class="card-body">
+        <div class="card-name">${esc(result.shopId)}</div>
+        <div class="card-error-msg" title="${esc(reason)}">${esc(reason)}</div>
+        <span class="card-manual-badge">⚠ Manual Required</span>
+        ${htmlUrl ? `<div class="card-actions"><a class="card-btn" href="${esc(htmlUrl)}" target="_blank" rel="noopener">↗ Try HTML</a></div>` : ""}
+      </div>`;
+    if (isNew) bumpCount("error");
+
+    if (!manualSites.find(s => s.shopId === result.shopId)) {
+      manualSites.push({ shopId: result.shopId, reason });
+      addManualRow(result.shopId, reason);
+    }
+  }
+  applyFilter();
+}
+
+// ── Manual Required Panel ─────────────────────────────────────────────────────
+let manualCollapsed = false;
+
+function toggleManualPanel() {
+  manualCollapsed = !manualCollapsed;
+  const wrap = document.getElementById("manual-wrap");
+  const btn  = document.getElementById("manual-collapse-btn");
+  wrap.classList.toggle("collapsed", manualCollapsed);
+  btn.textContent = manualCollapsed ? "▲" : "▼";
+  btn.title       = manualCollapsed ? "Expand" : "Collapse";
+}
+
+function addManualRow(shopId, reason) {
+  renderManualPanel();
+}
+
+function renderManualPanel() {
+  const wrap = document.getElementById("manual-wrap");
+  const list = document.getElementById("manual-list");
+  const cnt  = document.getElementById("manual-count");
+
+  if (!manualSites.length) {
+    wrap.classList.remove("visible");
+    return;
+  }
+  wrap.classList.add("visible");
+  cnt.textContent = manualSites.length;
+  list.innerHTML  = manualSites.map(s => `
+    <div class="manual-row">
+      <span class="m-shop">${esc(s.shopId)}</span>
+      <span class="m-reason">${esc(s.reason ?? "Unknown error")}</span>
+    </div>`).join("");
+}
+
+function copyManualList() {
+  if (!manualSites.length) return;
+  const text = manualSites
+    .map((s, i) => `${i + 1}. ${s.shopId}\n   Reason: ${s.reason}`)
+    .join("\n");
+  navigator.clipboard.writeText(text).then(() => flash(document.querySelectorAll(".manual-copy-btn")[0], "✔ Copied!"));
+}
+
+function copyManualIds() {
+  if (!manualSites.length) return;
+  const text = manualSites.map(s => s.shopId).join("\n");
+  navigator.clipboard.writeText(text).then(() => flash(document.querySelectorAll(".manual-copy-btn")[1], "✔ Copied!"));
+}
+
+function flash(btn, msg) {
+  if (!btn) return;
+  const orig = btn.textContent;
+  btn.textContent = msg;
+  setTimeout(() => { btn.textContent = orig; }, 2000);
+}
+
+async function runManualCapture() {
+  if (!manualSites.length) return;
+  const btn = document.getElementById("manual-run-btn");
+  btn.disabled = true;
+  btn.textContent = "Running…";
+
+  logLine(`[Manual] Launching Playwright for ${manualSites.length} site(s)…`, "tool");
+
+  try {
+    await fetch("/run-manual", {
+      method:  "POST",
+      headers: { "Content-Type": "application/json" },
+      body:    JSON.stringify({ shopIds: manualSites.map(s => s.shopId), headless: document.getElementById("opt-manualHeadless").checked }),
+    });
+  } catch (e) {
+    logLine(`[Manual] Failed to start: ${e.message}`, "fail");
+    btn.disabled = false;
+    btn.textContent = "▶ Run Manual Capture";
+  }
+}
+
+// ── Standalone manual capture (no API job needed) ─────────────────────────────
+async function runManualCaptureStandalone() {
+  if (!shops.length) return;
+  const btn = document.getElementById("manual-standalone-btn");
+  const lbl = document.getElementById("manual-standalone-label");
+  btn.disabled = true;
+  btn.classList.add("running");
+  lbl.textContent = `Running… (${shops.length} site${shops.length !== 1 ? "s" : ""})`;
+
+  // Clear gallery so stale results from a previous API run don't show
+  clearGallery();
+  jobTotal = shops.length;
+  switchTab("log");
+  logLine(`[Manual] Standalone capture — ${shops.length} site(s) (SKIP_API=true)`, "tool");
+
+  try {
+    const res  = await fetch("/run-manual", {
+      method:  "POST",
+      headers: { "Content-Type": "application/json" },
+      body:    JSON.stringify({ shopIds: shops, headless: document.getElementById("opt-manualHeadless").checked }),
+    });
+    const data = await res.json();
+    if (!data.ok) {
+      logLine(`[Manual] Server error: ${data.error}`, "fail");
+      btn.disabled = false;
+      btn.classList.remove("running");
+      lbl.textContent = "⚡  Manual Capture (no API)";
+    }
+    // Button is re-enabled by the manualDone SSE event
+  } catch (e) {
+    logLine(`[Manual] Network error: ${e.message}`, "fail");
+    btn.disabled = false;
+    btn.classList.remove("running");
+    lbl.textContent = "⚡  Manual Capture (no API)";
+  }
+}
+
+async function loadResults() {
+  try {
+    const res  = await fetch("/results");
+    const data = await res.json();
+    if (!Array.isArray(data) || !data.length) return;
+    clearGallery();
+    data.forEach(addOrUpdateCard);
+  } catch { /* server not ready yet */ }
+}
+
+// ── Lightbox (PNG) ────────────────────────────────────────────────────────────
+function openLightbox(src, label) {
+  document.getElementById("lb-img").src = src;
+  document.getElementById("lb-label").textContent = label;
+  document.getElementById("lightbox").classList.add("open");
+}
+function closeLightbox() {
+  document.getElementById("lightbox").classList.remove("open");
+}
+
+// ── HTML Preview Modal ────────────────────────────────────────────────────────
+function openHtmlModal(url, shopId) {
+  document.getElementById("html-modal-title").textContent = shopId;
+  document.getElementById("html-modal-url").textContent   = url;
+  document.getElementById("html-modal-open").href         = url;
+
+  const iframe   = document.getElementById("html-iframe");
+  const loading  = document.getElementById("iframe-loading");
+  iframe.style.display  = "none";
+  loading.style.display = "flex";
+  iframe.src = url;
+
+  document.getElementById("html-modal").classList.add("open");
+}
+function closeHtmlModal() {
+  document.getElementById("html-modal").classList.remove("open");
+  const iframe = document.getElementById("html-iframe");
+  iframe.src = "";
+  iframe.style.display = "none";
+  document.getElementById("iframe-loading").style.display = "flex";
+}
+function iframeLoaded() {
+  document.getElementById("iframe-loading").style.display = "none";
+  document.getElementById("html-iframe").style.display    = "flex";
+  document.getElementById("html-iframe").style.flex       = "1";
+}
+// Close modal on backdrop click
+document.getElementById("html-modal").addEventListener("click", e => {
+  if (e.target === document.getElementById("html-modal")) closeHtmlModal();
+});
+
+// ── Keyboard shortcuts ────────────────────────────────────────────────────────
+function openShortcuts()  { document.getElementById("shortcuts-modal").classList.add("open"); }
+function closeShortcuts() { document.getElementById("shortcuts-modal").classList.remove("open"); }
+
+document.addEventListener("keydown", e => {
+  const tag = document.activeElement?.tagName;
+  const inInput = tag === "INPUT" || tag === "TEXTAREA";
+
+  if (e.key === "Escape") {
+    closeLightbox(); closeHtmlModal(); closeShortcuts(); return;
+  }
+  // Don't fire shortcuts when typing in an input
+  if (inInput) return;
+
+  if (e.key === "?" && !e.ctrlKey && !e.metaKey) {
+    openShortcuts(); return;
+  }
+  if (e.shiftKey && e.key === "R") {
+    e.preventDefault();
+    const btn = document.getElementById("run-btn");
+    if (!btn.disabled) runJob();
+    return;
+  }
+  if (e.ctrlKey && e.key === "1") {
+    e.preventDefault(); switchTab("results"); return;
+  }
+  if (e.ctrlKey && e.key === "2") {
+    e.preventDefault(); switchTab("log"); return;
+  }
+  if (e.ctrlKey && e.key === "k") {
+    e.preventDefault(); clearLog(); return;
+  }
+  if (e.key === "/" && !e.ctrlKey && !e.metaKey) {
+    e.preventDefault();
+    switchTab("results");
+    document.getElementById("filter-search").focus();
+    return;
+  }
+});
+
+// ── Report banner ─────────────────────────────────────────────────────────────
+function showReportBanner(url) {
+  const banner = document.getElementById("report-banner");
+  const link   = document.getElementById("report-link");
+  link.href    = url;
+  banner.classList.add("visible");
+}
+
+// ── Util ──────────────────────────────────────────────────────────────────────
+function esc(s) {
+  return String(s ?? "")
+    .replace(/&/g,"&amp;").replace(/</g,"&lt;")
+    .replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+}
+</script>
+</body>
+</html>
